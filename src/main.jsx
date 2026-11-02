@@ -10,6 +10,17 @@ import { Provider } from "react-redux";
 import { PersistGate } from "redux-persist/integration/react";
 import { ToastContainer } from 'react-toastify';
 import "react-toastify/dist/ReactToastify.css";
+import { lsSetTokens } from './store/authSlice.js';
+
+// ── Boot-time sync ─────────────────────────────────────────────────────────────
+// After redux-persist rehydrates the store, mirror the tokens into the plain
+// localStorage keys that AxiosInstance reads (so interceptors work immediately
+// on the first request even before any React component renders).
+const bootAuth = store.getState().auth;
+if (bootAuth?.token && bootAuth?.refreshToken) {
+  lsSetTokens(bootAuth.token, bootAuth.refreshToken);
+}
+// ──────────────────────────────────────────────────────────────────────────────
 
 // Pages
 import Login from './Pages/Login.jsx';

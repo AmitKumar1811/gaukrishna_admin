@@ -1,11 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../../services/AxiosInstance";
-import { orderById, orderTracking, orderStatus, orderShipment, orderTrack, orderLabel } from "../../services/Admin/adminEndPoints";
+import { orderById, orderTracking, orderShipment, orderTrack, orderLabel } from "../../services/Admin/adminEndPoints";
 import { toast } from "react-toastify";
-import { FiArrowLeft, FiPackage, FiMapPin, FiPhone, FiMail, FiUser, FiCheckCircle, FiSettings, FiTruck, FiMap, FiCreditCard, FiPrinter, FiRefreshCw, FiCopy } from "react-icons/fi";
-
-const MANUAL_STATUSES = ["confirmed", "processing", "packing", "shipped", "delivered", "cancelled"];
+import { FiArrowLeft, FiPackage, FiMapPin, FiPhone, FiMail, FiUser, FiTruck, FiMap, FiCreditCard, FiPrinter, FiRefreshCw, FiCopy } from "react-icons/fi";
 
 const productImage = (item) => {
     const img = item?.productId?.images?.[0];
@@ -29,7 +27,6 @@ const OrderDetail = () => {
     const [tracking, setTracking] = useState(null);
     const [loading, setLoading] = useState(true);
     const [actionLoading, setActionLoading] = useState("");
-    const [manualStatus, setManualStatus] = useState("");
 
     const fetchOrderDetails = async ({ silent = false } = {}) => {
         try {
@@ -37,7 +34,6 @@ const OrderDetail = () => {
             const response = await api.get(orderById(id));
             const data = response.data?.data || response.data;
             setOrder(data);
-            setManualStatus(data.orderStatus || data.status || "");
         } catch (error) {
             console.error(error);
             toast.error(error.response?.data?.message || "Failed to fetch order details");
@@ -90,21 +86,6 @@ const OrderDetail = () => {
         ];
         return rows.sort((a, b) => new Date(a.at || 0) - new Date(b.at || 0));
     }, [tracking, order]);
-
-    const handleStatusUpdate = async (newStatus) => {
-        if (!newStatus) return;
-        try {
-            setActionLoading(newStatus);
-            await api.patch(orderStatus(id), { status: newStatus });
-            toast.success(`Order status updated to ${newStatus}`);
-            await Promise.all([fetchOrderDetails({ silent: true }), fetchTracking()]);
-        } catch (error) {
-            console.error(error);
-            toast.error(error.response?.data?.message || "Failed to update order status");
-        } finally {
-            setActionLoading("");
-        }
-    };
 
     const handleGenerateWaybill = async () => {
         try {
@@ -162,51 +143,6 @@ const OrderDetail = () => {
             toast.success("Waybill copied");
         } catch {
             toast.error("Could not copy waybill");
-        }
-    };
-
-    const getStatusStyle = (status) => {
-        switch (status?.toLowerCase()) {
-            case "pending": return "bg-amber-100/50 text-amber-700 border-amber-200/50";
-            case "paid": return "bg-emerald-100/50 text-emerald-700 border-emerald-200/50";
-            case "confirmed": return "bg-blue-100/50 text-blue-700 border-blue-200/50";
-            case "processing": return "bg-indigo-100/50 text-indigo-700 border-indigo-200/50";
-            case "packing": return "bg-purple-100/50 text-purple-700 border-purple-200/50";
-            case "shipped": return "bg-orange-100/50 text-orange-700 border-orange-200/50";
-            case "delivered": return "bg-green-100/50 text-green-700 border-green-200/50";
-            case "cancelled": return "bg-rose-100/50 text-rose-700 border-rose-200/50";
-            default: return "bg-slate-100/50 text-slate-700 border-slate-200/50";
-        }
-    };
-
-    const getStatusActions = (status) => {
-        switch (status?.toLowerCase()) {
-            case "paid":
-                return [
-                    { next: "confirmed", label: "Confirm", className: "bg-slate-900 hover:bg-slate-800 text-white", icon: FiCheckCircle },
-                    { next: "cancelled", label: "Cancel", className: "bg-rose-600 hover:bg-rose-500 text-white", icon: FiSettings },
-                ];
-            case "confirmed":
-                return [
-                    { next: "processing", label: "Process", className: "bg-blue-600 hover:bg-blue-500 text-white", icon: FiSettings },
-                    { next: "cancelled", label: "Cancel", className: "bg-rose-600 hover:bg-rose-500 text-white", icon: FiSettings },
-                ];
-            case "processing":
-                return [
-                    { next: "packing", label: "Pack", className: "bg-purple-600 hover:bg-purple-500 text-white", icon: FiPackage },
-                    { next: "cancelled", label: "Cancel", className: "bg-rose-600 hover:bg-rose-500 text-white", icon: FiSettings },
-                ];
-            case "packing":
-                return [
-                    { next: "shipped", label: "Ship", className: "bg-orange-600 hover:bg-orange-500 text-white", icon: FiTruck },
-                    { next: "cancelled", label: "Cancel", className: "bg-rose-600 hover:bg-rose-500 text-white", icon: FiSettings },
-                ];
-            case "shipped":
-                return [
-                    { next: "delivered", label: "Mark Delivered", className: "bg-emerald-600 hover:bg-emerald-500 text-white", icon: FiCheckCircle },
-                ];
-            default:
-                return [];
         }
     };
 
@@ -391,71 +327,6 @@ const OrderDetail = () => {
                             </div>
                         </div>
 
-                        <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/60 overflow-hidden">
-                            <div className="px-8 py-6 border-b border-slate-100">
-                                <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-                                    <FiSettings className="text-blue-600" />
-                                    Order Lifecycle
-                                </h3>
-                            </div>
-                            <div className="p-8">
-                                <div className="flex flex-col md:flex-row items-center gap-6">
-                                    <div className="flex-1 w-full space-y-2">
-                                        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Current Status</p>
-                                        <div className={`px-4 py-3 rounded-xl border text-sm font-bold inline-flex items-center gap-2 shadow-sm ${getStatusStyle(orderStatusValue)}`}>
-                                            <span className="relative flex h-2 w-2">
-                                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-current opacity-40"></span>
-                                                <span className="relative inline-flex rounded-full h-2 w-2 bg-current"></span>
-                                            </span>
-                                            {(orderStatusValue || "Unknown").toUpperCase()}
-                                        </div>
-                                    </div>
-
-                                    {getStatusActions(orderStatusValue).length > 0 && (
-                                        <div className="flex flex-wrap gap-3 w-full md:w-auto">
-                                            {getStatusActions(orderStatusValue).map((action) => {
-                                                const Icon = action.icon;
-                                                return (
-                                                    <button
-                                                        key={action.next}
-                                                        onClick={() => handleStatusUpdate(action.next)}
-                                                        disabled={Boolean(actionLoading)}
-                                                        className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-sm font-bold shadow-md hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed ${action.className}`}
-                                                    >
-                                                        <Icon /> {actionLoading === action.next ? `${action.label}...` : action.label}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div className="mt-6 pt-6 border-t border-slate-100 flex flex-col sm:flex-row sm:items-end gap-3">
-                                    <div className="flex-1">
-                                        <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Manual override</label>
-                                        <select
-                                            value={manualStatus}
-                                            onChange={(e) => setManualStatus(e.target.value)}
-                                            className="mt-2 w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold bg-white"
-                                        >
-                                            {MANUAL_STATUSES.map((status) => (
-                                                <option key={status} value={status}>{status}</option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                    <button
-                                        onClick={() => handleStatusUpdate(manualStatus)}
-                                        disabled={!manualStatus || manualStatus === orderStatusValue || Boolean(actionLoading)}
-                                        className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-bold disabled:opacity-50"
-                                    >
-                                        Apply status
-                                    </button>
-                                </div>
-                                <p className="mt-4 text-sm text-slate-500">
-                                    Next-step buttons follow the normal flow. Manual override is the fallback for a stuck order. Refresh Track also syncs Delhivery scans into this status.
-                                </p>
-                            </div>
-                        </div>
                     </div>
 
                     <div className="xl:col-span-4 space-y-6">

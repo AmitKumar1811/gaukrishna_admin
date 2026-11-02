@@ -22,5 +22,5 @@ export const PROMOTION = "/admin/promotions";
 export const PRODUCTS = "/products";
 export const BLOGS = "/admin/blogs";
 export const TRANSACTIONS = "/admin/transactions";
-export const LOGIN = "/auth/login";
-
+export const LOGIN = "/admin/login";
+export const REFRESH = "/admin/refresh";

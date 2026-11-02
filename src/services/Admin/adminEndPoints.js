@@ -1,7 +1,7 @@
 export const DASHBOARD = "/admin/dashboard";
 
 // Auth
-export const LOGIN = "/auth/login";
+export const LOGIN = "/admin/login";
 export const REGISTER = "/auth/register";
 
 // Products
@@ -28,3 +28,4 @@ export const CONTACTS = "/admin/contacts";
 
 // File Upload
 export const FILES = "/file-upload";
+export const REFRESH = "/admin/refresh";
