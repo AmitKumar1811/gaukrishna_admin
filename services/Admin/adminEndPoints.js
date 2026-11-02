@@ -8,6 +8,7 @@ export const KYC = "/pharmacy/kyc";
 export const ORDERS = "/admin/orders";
 export const COUPONS = "/admin/coupons";
 export const orderById = (id) => `${ORDERS}/${id}`;
+export const orderTracking = (id) => `${ORDERS}/${id}/tracking`;
 export const orderStatus = (id) => `${ORDERS}/${id}/status`;
 export const orderShipment = (id) => `${ORDERS}/${id}/delhivery/shipment`;
 export const orderTrack = (id) => `${ORDERS}/${id}/delhivery/track`;

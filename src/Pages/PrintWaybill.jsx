@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../../services/AxiosInstance";
-import { ORDERS } from "../../services/Admin/adminEndPoints";
+import { orderLabel } from "../../services/Admin/adminEndPoints";
 import { toast } from "react-toastify";
 
 const PrintWaybill = () => {
@@ -13,7 +13,7 @@ const PrintWaybill = () => {
     useEffect(() => {
         const fetchLabel = async () => {
             try {
-                const response = await api.get(`${ORDERS}/${id}/delhivery/label`);
+                const response = await api.get(orderLabel(id));
                 if (response.data && response.data.label) {
                     setLabelData(response.data.label);
                 } else {
