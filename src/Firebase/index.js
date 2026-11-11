@@ -16,7 +16,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-export const storage = getStorage(app, "gaukrishna-be8c8.firebasestorage.app");
+export const storage = getStorage(app, firebaseConfig.storageBucket);
 export const messaging = getMessaging(app);
 export const functions = getFunctions(app, "us-central1");
 export default app;
