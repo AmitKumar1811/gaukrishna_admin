@@ -12,6 +12,7 @@ import {
     CheckCircleIcon,
     ExclamationCircleIcon as ExclamationIcon,
     TrashIcon,
+    TruckIcon,
 } from "@heroicons/react/24/outline";
 import { uploadFileToFirebase } from "../utils/imageUpload";
 import ReactQuill from "react-quill-new";
@@ -42,6 +43,13 @@ const AddEditProduct = () => {
         description: "",
         short_description: "",
         weight: "",
+        weightGrams: "",
+        dimensions: {
+            length: "",
+            width: "",
+            height: "",
+        },
+        hsnCode: "",
         benefits: "",
         ingredients: "",
         is_best_seller: false,
@@ -113,6 +121,13 @@ const AddEditProduct = () => {
                             description: product.description || "",
                             short_description: product.short_description || "",
                             weight: product.weight || "",
+                            weightGrams: product.weightGrams ?? "",
+                            dimensions: {
+                                length: product.dimensions?.length ?? "",
+                                width: product.dimensions?.width ?? "",
+                                height: product.dimensions?.height ?? "",
+                            },
+                            hsnCode: product.hsnCode || "",
                             benefits: product.benefits || "",
                             ingredients: product.ingredients || "",
                             is_best_seller: product.is_best_seller || false,
@@ -161,6 +176,26 @@ const AddEditProduct = () => {
                     [seoField]: value,
                 },
             }));
+            return;
+        }
+
+        if (name.startsWith("dimensions_")) {
+            const dimField = name.replace("dimensions_", "");
+            setFormData((prev) => ({
+                ...prev,
+                dimensions: {
+                    ...prev.dimensions,
+                    [dimField]: value,
+                },
+            }));
+            if (formErrors[name] || formErrors[`dimensions_${dimField}`]) {
+                setFormErrors((prev) => {
+                    const newErrors = { ...prev };
+                    delete newErrors[name];
+                    delete newErrors[`dimensions_${dimField}`];
+                    return newErrors;
+                });
+            }
             return;
         }
 
@@ -301,6 +336,18 @@ const AddEditProduct = () => {
         if (images.length === 0) {
             errors.images = "At least one product image is required";
         }
+        if (formData.weightGrams !== "" && formData.weightGrams !== null && formData.weightGrams !== undefined && Number(formData.weightGrams) < 0) {
+            errors.weightGrams = "Weight must be 0 or greater";
+        }
+        if (formData.dimensions?.length !== "" && formData.dimensions?.length !== null && formData.dimensions?.length !== undefined && Number(formData.dimensions.length) < 0) {
+            errors.dimensions_length = "Length must be 0 or greater";
+        }
+        if (formData.dimensions?.width !== "" && formData.dimensions?.width !== null && formData.dimensions?.width !== undefined && Number(formData.dimensions.width) < 0) {
+            errors.dimensions_width = "Width must be 0 or greater";
+        }
+        if (formData.dimensions?.height !== "" && formData.dimensions?.height !== null && formData.dimensions?.height !== undefined && Number(formData.dimensions.height) < 0) {
+            errors.dimensions_height = "Height must be 0 or greater";
+        }
 
         setFormErrors(errors);
         return Object.keys(errors).length === 0;
@@ -347,6 +394,21 @@ const AddEditProduct = () => {
                 description: formData.description.trim(),
                 short_description: (formData.short_description || "").trim(),
                 weight: (formData.weight || "").trim(),
+                weightGrams: formData.weightGrams !== "" && formData.weightGrams !== null && formData.weightGrams !== undefined
+                    ? Number(formData.weightGrams)
+                    : 500,
+                dimensions: {
+                    length: formData.dimensions?.length !== "" && formData.dimensions?.length !== null && formData.dimensions?.length !== undefined
+                        ? Number(formData.dimensions.length)
+                        : 20,
+                    width: formData.dimensions?.width !== "" && formData.dimensions?.width !== null && formData.dimensions?.width !== undefined
+                        ? Number(formData.dimensions.width)
+                        : 20,
+                    height: formData.dimensions?.height !== "" && formData.dimensions?.height !== null && formData.dimensions?.height !== undefined
+                        ? Number(formData.dimensions.height)
+                        : 25,
+                },
+                hsnCode: (formData.hsnCode || "").trim() || "30039011",
                 benefits: (formData.benefits || "").trim(),
                 ingredients: (formData.ingredients || "").trim(),
                 is_best_seller: formData.is_best_seller,
@@ -780,6 +842,139 @@ const AddEditProduct = () => {
                                 </div>
                             </FormField>
 
+
+                            {/* ============= Shipping & Logistics (Delhivery) ============= */}
+                            <div className="bg-slate-50/70 p-6 lg:p-8 rounded-xl border border-slate-100">
+                                <div className="flex items-center gap-2 mb-2">
+                                    <TruckIcon className="w-5 h-5 text-brand-600" />
+                                    <h3 className="text-base font-bold text-slate-800">Shipping & Logistics (Delhivery)</h3>
+                                </div>
+                                <p className="text-xs text-slate-500 mb-6">
+                                    Configure package weight, box dimensions, and HSN code for automated Delhivery waybill generation, accurate shipping labels, and rate calculation.
+                                </p>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    {/* Package Weight */}
+                                    <FormField
+                                        label="Package Weight (grams)"
+                                        error={formErrors.weightGrams}
+                                    >
+                                        <div className="relative">
+                                            <input
+                                                type="number"
+                                                name="weightGrams"
+                                                value={formData.weightGrams}
+                                                onChange={handleInputChange}
+                                                placeholder="e.g., 500 or 2000"
+                                                min="0"
+                                                step="1"
+                                                className={`w-full px-4 py-3 rounded-lg border transition-all duration-200 outline-none text-[14px] shadow-sm pr-16 ${
+                                                    formErrors.weightGrams
+                                                        ? "border-rose-300 bg-rose-50"
+                                                        : "border-slate-200 hover:border-brand-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 bg-white"
+                                                }`}
+                                            />
+                                            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 pointer-events-none">
+                                                grams
+                                            </span>
+                                        </div>
+                                        <p className="text-[11px] text-slate-400 mt-1">Dead weight used by Delhivery for billing (e.g. 500 = 0.5kg, 2000 = 2kg).</p>
+                                    </FormField>
+
+                                    {/* HSN Code */}
+                                    <FormField
+                                        label="HSN Code"
+                                        error={formErrors.hsnCode}
+                                    >
+                                        <input
+                                            type="text"
+                                            name="hsnCode"
+                                            value={formData.hsnCode}
+                                            onChange={handleInputChange}
+                                            placeholder="e.g., 30039011"
+                                            className="w-full px-4 py-3 rounded-lg border border-slate-200 hover:border-brand-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 bg-white transition-all duration-200 outline-none text-[14px] shadow-sm"
+                                        />
+                                        <p className="text-[11px] text-slate-400 mt-1">Harmonized System of Nomenclature code for invoices & e-waybills (default: 30039011).</p>
+                                    </FormField>
+                                </div>
+
+                                {/* Dimensions */}
+                                <div className="mt-6 pt-6 border-t border-slate-200/70">
+                                    <label className="block text-[13px] font-bold text-slate-700 uppercase tracking-wide mb-1.5">
+                                        Package Dimensions (cm)
+                                    </label>
+                                    <p className="text-xs text-slate-500 mb-3">
+                                        Outer packaging dimensions used to calculate volumetric weight (L × W × H ÷ 5000).
+                                    </p>
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                        <FormField label="Length (cm)" error={formErrors.dimensions_length} small>
+                                            <div className="relative">
+                                                <input
+                                                    type="number"
+                                                    name="dimensions_length"
+                                                    value={formData.dimensions.length}
+                                                    onChange={handleInputChange}
+                                                    placeholder="e.g., 20"
+                                                    min="0"
+                                                    step="0.1"
+                                                    className={`w-full px-4 py-3 rounded-lg border transition-all duration-200 outline-none text-[14px] shadow-sm pr-10 ${
+                                                        formErrors.dimensions_length
+                                                            ? "border-rose-300 bg-rose-50"
+                                                            : "border-slate-200 hover:border-brand-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 bg-white"
+                                                    }`}
+                                                />
+                                                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 pointer-events-none">
+                                                    cm
+                                                </span>
+                                            </div>
+                                        </FormField>
+
+                                        <FormField label="Width (cm)" error={formErrors.dimensions_width} small>
+                                            <div className="relative">
+                                                <input
+                                                    type="number"
+                                                    name="dimensions_width"
+                                                    value={formData.dimensions.width}
+                                                    onChange={handleInputChange}
+                                                    placeholder="e.g., 20"
+                                                    min="0"
+                                                    step="0.1"
+                                                    className={`w-full px-4 py-3 rounded-lg border transition-all duration-200 outline-none text-[14px] shadow-sm pr-10 ${
+                                                        formErrors.dimensions_width
+                                                            ? "border-rose-300 bg-rose-50"
+                                                            : "border-slate-200 hover:border-brand-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 bg-white"
+                                                    }`}
+                                                />
+                                                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 pointer-events-none">
+                                                    cm
+                                                </span>
+                                            </div>
+                                        </FormField>
+
+                                        <FormField label="Height (cm)" error={formErrors.dimensions_height} small>
+                                            <div className="relative">
+                                                <input
+                                                    type="number"
+                                                    name="dimensions_height"
+                                                    value={formData.dimensions.height}
+                                                    onChange={handleInputChange}
+                                                    placeholder="e.g., 25"
+                                                    min="0"
+                                                    step="0.1"
+                                                    className={`w-full px-4 py-3 rounded-lg border transition-all duration-200 outline-none text-[14px] shadow-sm pr-10 ${
+                                                        formErrors.dimensions_height
+                                                            ? "border-rose-300 bg-rose-50"
+                                                            : "border-slate-200 hover:border-brand-300 focus:border-brand-500 focus:ring-2 focus:ring-brand-100 bg-white"
+                                                    }`}
+                                                />
+                                                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 pointer-events-none">
+                                                    cm
+                                                </span>
+                                            </div>
+                                        </FormField>
+                                    </div>
+                                </div>
+                            </div>
 
                             {/* ============= SEO ============= */}
                             <div className="bg-slate-50/70 p-6 lg:p-8 rounded-xl border border-slate-100">
