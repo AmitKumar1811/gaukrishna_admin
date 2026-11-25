@@ -62,6 +62,8 @@ const OrderDetail = () => {
     const paymentStatus = tracking?.paymentStatus || order?.paymentStatus;
     const deliveryStatus = tracking?.deliveryStatus || order?.delhiveryShipmentStatus;
     const displayOrderId = order?.customOrderId || tracking?.customOrderId || order?._id || order?.id;
+    const paymentMethod = (order?.paymentMethod || (order?.razorpayPaymentId ? "PREPAID" : "COD")).toUpperCase();
+    const isCod = paymentMethod === "COD";
 
     const timeline = useMemo(() => {
         const history = tracking?.trackingHistory || order?.trackingHistory || [];
@@ -182,9 +184,14 @@ const OrderDetail = () => {
                             <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight flex flex-wrap items-center gap-2">
                                 Order Overview
                                 <span className={`text-[10px] px-2.5 py-1 rounded-full border backdrop-blur-sm font-bold uppercase ${
+                                    isCod ? "bg-purple-500/20 text-purple-200 border-purple-500/30" : "bg-blue-500/20 text-blue-200 border-blue-500/30"
+                                }`}>
+                                    {paymentMethod}
+                                </span>
+                                <span className={`text-[10px] px-2.5 py-1 rounded-full border backdrop-blur-sm font-bold uppercase ${
                                     headerPaid ? "bg-emerald-500/20 text-emerald-200 border-emerald-500/30" : "bg-amber-500/20 text-amber-200 border-amber-500/30"
                                 }`}>
-                                    {paymentStatus || "unpaid"}
+                                    {paymentStatus || (isCod ? "pending" : "unpaid")}
                                 </span>
                                 <span className="text-[10px] px-2.5 py-1 rounded-full border backdrop-blur-sm font-bold uppercase bg-white/10 text-white border-white/20">
                                     {orderStatusValue || "pending"}
@@ -434,23 +441,57 @@ const OrderDetail = () => {
                             </div>
                         </div>
 
-                        {order.razorpayPaymentId && (
-                            <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/60 p-6">
-                                <h3 className="text-sm font-bold text-slate-800 uppercase tracking-widest mb-6 flex items-center gap-2">
-                                    <FiCreditCard className="text-slate-600" /> Payment Details
-                                </h3>
-                                <div className="space-y-4">
+                        {/* Payment Details */}
+                        <div className="bg-white/80 backdrop-blur-xl rounded-3xl shadow-sm border border-slate-200/60 p-6">
+                            <h3 className="text-sm font-bold text-slate-800 uppercase tracking-widest mb-6 flex items-center gap-2">
+                                <FiCreditCard className="text-slate-600" /> Payment Details
+                            </h3>
+                            <div className="space-y-4">
+                                <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 flex items-center justify-between">
+                                    <div>
+                                        <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mb-1">Payment Mode</p>
+                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${
+                                            isCod
+                                                ? "bg-purple-100 text-purple-800 border border-purple-200"
+                                                : "bg-blue-100 text-blue-800 border border-blue-200"
+                                        }`}>
+                                            {isCod ? "Cash on Delivery" : "Online / Prepaid"}
+                                        </span>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mb-1">Payment Status</p>
+                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${
+                                            headerPaid
+                                                ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                                                : "bg-amber-100 text-amber-800 border border-amber-200"
+                                        }`}>
+                                            {paymentStatus || (isCod ? "Pending" : "Unpaid")}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                {isCod && (
+                                    <div className="bg-amber-50/70 p-3.5 rounded-xl border border-amber-200/80">
+                                        <p className="text-xs text-amber-800 font-bold uppercase tracking-wider mb-0.5">Cash To Collect</p>
+                                        <p className="text-2xl font-black text-amber-950">{formatMoney(order.totalAmount)}</p>
+                                        <p className="text-[11px] text-amber-700 mt-1">To be collected from customer upon parcel delivery.</p>
+                                    </div>
+                                )}
+
+                                {order.razorpayPaymentId && (
                                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                                         <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mb-1">Payment ID</p>
                                         <p className="text-sm font-mono text-slate-700 truncate">{order.razorpayPaymentId}</p>
                                     </div>
+                                )}
+                                {order.razorpayOrderId && (
                                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                                         <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mb-1">Order Ref</p>
                                         <p className="text-sm font-mono text-slate-700 truncate">{order.razorpayOrderId}</p>
                                     </div>
-                                </div>
+                                )}
                             </div>
-                        )}
+                        </div>
                     </div>
                 </div>
             </div>

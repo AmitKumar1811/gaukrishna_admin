@@ -85,6 +85,7 @@ const Orders = () => {
                                     <th className="px-6 py-4 rounded-tl-2xl border-b border-slate-100">Order ID</th>
                                     <th className="px-6 py-4 border-b border-slate-100">Customer</th>
                                     <th className="px-6 py-4 border-b border-slate-100">Total</th>
+                                    <th className="px-6 py-4 border-b border-slate-100">Payment</th>
                                     <th className="px-6 py-4 border-b border-slate-100">Status</th>
                                     <th className="px-6 py-4 border-b border-slate-100">Date</th>
                                     <th className="px-6 py-4 text-right rounded-tr-2xl border-b border-slate-100">Actions</th>
@@ -93,7 +94,7 @@ const Orders = () => {
                             <tbody className="divide-y divide-slate-50">
                                 {loading ? (
                                     <tr>
-                                        <td colSpan="6" className="py-20 text-center text-slate-400">
+                                        <td colSpan="7" className="py-20 text-center text-slate-400">
                                             <div className="flex flex-col items-center">
                                                 <div className="w-8 h-8 border-[3px] border-slate-200 border-t-brand-600 rounded-full animate-spin mb-3"></div>
                                                 <p className="text-sm mt-2 font-medium">Loading orders...</p>
@@ -102,7 +103,7 @@ const Orders = () => {
                                     </tr>
                                 ) : orders.length === 0 ? (
                                     <tr>
-                                        <td colSpan="6" className="px-6 py-16 text-center text-slate-400">
+                                        <td colSpan="7" className="px-6 py-16 text-center text-slate-400">
                                             <div className="flex flex-col items-center">
                                                 <div className="bg-slate-50 p-4 rounded-full mb-3">
                                                     <FiShoppingBag className="w-8 h-8 text-slate-300 stroke-[1.5]" />
@@ -112,34 +113,56 @@ const Orders = () => {
                                         </td>
                                     </tr>
                                 ) : (
-                                    orders.map((order) => (
-                                        <tr key={order._id || order.id} className="hover:bg-slate-50/50 transition-colors duration-150 group">
-                                            <td className="px-6 py-4 font-mono text-[12px] text-slate-500 tracking-wider">
-                                                {(order._id || order.id).slice(-8).toUpperCase()}
-                                            </td>
-                                            <td className="px-6 py-4 font-semibold text-slate-800 text-[14px]">
-                                                {order.userId?.name || order.user?.name || order.addressSnapshot?.fullName || order.addressSnapshot?.phone || "Order Customer"}
-                                            </td>
-                                            <td className="px-6 py-4 font-bold text-slate-800 text-[14px]">₹{order.totalAmount}</td>
-                                            <td className="px-6 py-4">
-                                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${getStatusColor(order.orderStatus || order.status)}`}>
-                                                    {order.orderStatus || order.status || "Unknown"}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-4 text-slate-500 text-[13px] font-medium">
-                                                {new Date(order.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                                            </td>
-                                            <td className="px-6 py-4 text-right whitespace-nowrap">
-                                                <button
-                                                    onClick={() => navigate(`/orders/${order._id || order.id}`)}
-                                                    title="View Details"
-                                                    className="p-2 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-full transition-all focus:outline-none cursor-pointer"
-                                                >
-                                                    <FiEye className="w-5 h-5" />
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    ))
+                                    orders.map((order) => {
+                                        const isCod = (order.paymentMethod || "").toUpperCase() === "COD" || (!order.razorpayPaymentId && !order.paymentMethod);
+                                        const payMethod = order.paymentMethod || (order.razorpayPaymentId ? "PREPAID" : "COD");
+                                        const payStatus = order.paymentStatus || (isCod ? "pending" : "unpaid");
+
+                                        return (
+                                            <tr key={order._id || order.id} className="hover:bg-slate-50/50 transition-colors duration-150 group">
+                                                <td className="px-6 py-4 font-mono text-[12px] text-slate-500 tracking-wider">
+                                                    {(order.customOrderId || order._id || order.id).slice(-8).toUpperCase()}
+                                                </td>
+                                                <td className="px-6 py-4 font-semibold text-slate-800 text-[14px]">
+                                                    {order.userId?.name || order.user?.name || order.addressSnapshot?.fullName || order.addressSnapshot?.phone || "Order Customer"}
+                                                </td>
+                                                <td className="px-6 py-4 font-bold text-slate-800 text-[14px]">₹{order.totalAmount}</td>
+                                                <td className="px-6 py-4">
+                                                    <div className="flex flex-col gap-1 items-start">
+                                                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${
+                                                            isCod
+                                                                ? "bg-purple-50 text-purple-700 border-purple-200"
+                                                                : "bg-blue-50 text-blue-700 border-blue-200"
+                                                        }`}>
+                                                            {payMethod}
+                                                        </span>
+                                                        <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                                                            payStatus === "paid" ? "text-emerald-600" : "text-amber-600"
+                                                        }`}>
+                                                            ● {payStatus}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${getStatusColor(order.orderStatus || order.status)}`}>
+                                                        {order.orderStatus || order.status || "Unknown"}
+                                                    </span>
+                                                </td>
+                                                <td className="px-6 py-4 text-slate-500 text-[13px] font-medium">
+                                                    {new Date(order.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                                                </td>
+                                                <td className="px-6 py-4 text-right whitespace-nowrap">
+                                                    <button
+                                                        onClick={() => navigate(`/orders/${order._id || order.id}`)}
+                                                        title="View Details"
+                                                        className="p-2 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-full transition-all focus:outline-none cursor-pointer"
+                                                    >
+                                                        <FiEye className="w-5 h-5" />
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
                                 )}
                             </tbody>
                         </table>

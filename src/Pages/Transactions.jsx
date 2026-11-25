@@ -36,19 +36,20 @@ const Transactions = () => {
         fetchTransactions();
     }, [fetchTransactions]);
 
-    const getStatusColor = (status) => {
-        switch (status?.toLowerCase()) {
-            case "success": return "bg-emerald-50 text-emerald-700 border-emerald-200";
-            case "paid": return "bg-emerald-50 text-emerald-700 border-emerald-200";
-            case "completed": return "bg-emerald-50 text-emerald-700 border-emerald-200";
-            case "pending": return "bg-gold-50 text-gold-700 border-gold-200";
-            case "created": return "bg-brand-50 text-brand-700 border-brand-200";
-            case "processing": return "bg-brand-50 text-brand-700 border-brand-200";
-            case "failed": return "bg-rose-50 text-rose-700 border-rose-200";
-            case "cancelled": return "bg-rose-50 text-rose-700 border-rose-200";
-            case "canceled": return "bg-rose-50 text-rose-700 border-rose-200";
-            default: return "bg-slate-100 text-slate-700 border-slate-200";
+    const getStatusColor = (status, method) => {
+        const s = status?.toLowerCase();
+        if (s === "success" || s === "paid" || s === "completed") {
+            return "bg-emerald-50 text-emerald-700 border-emerald-200";
         }
+        if (s === "pending") {
+            return (method || "").toUpperCase() === "COD"
+                ? "bg-amber-50 text-amber-700 border-amber-200"
+                : "bg-gold-50 text-gold-700 border-gold-200";
+        }
+        if (s === "failed" || s === "cancelled" || s === "canceled") {
+            return "bg-rose-50 text-rose-700 border-rose-200";
+        }
+        return "bg-slate-100 text-slate-700 border-slate-200";
     };
 
     const formatDateTime = (value) => {
@@ -58,7 +59,8 @@ const Transactions = () => {
         return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     };
 
-    const getTxnStatus = (txn) => txn?.paymentStatus || txn?.orderStatus || txn?.status || "unknown";
+    const getTxnStatus = (txn) => txn?.paymentStatus || txn?.orderStatus || txn?.status || "pending";
+    const getPaymentMode = (txn) => (txn?.paymentMethod || (txn?.razorpayPaymentId ? "PREPAID" : "COD")).toUpperCase();
 
     return (
         <div className="p-6 md:p-8 bg-slate-50 min-h-screen animate-fade-in relative">
@@ -69,7 +71,7 @@ const Transactions = () => {
                         <div className="flex items-center gap-3">
                             <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Transactions</h1>
                         </div>
-                        <p className="text-slate-500 text-sm font-medium mt-1">View and monitor all payment transactions.</p>
+                        <p className="text-slate-500 text-sm font-medium mt-1">View and monitor all payment transactions (Prepaid & COD).</p>
                     </div>
                 </div>
 
@@ -79,10 +81,10 @@ const Transactions = () => {
                             <thead className="bg-slate-50/50 text-slate-500 uppercase text-[11px] font-semibold tracking-wider">
                                 <tr>
                                     <th className="px-6 py-4 rounded-tl-2xl border-b border-slate-100">Transaction ID</th>
-                                    <th className="px-6 py-4 border-b border-slate-100">User</th>
+                                    <th className="px-6 py-4 border-b border-slate-100">Customer</th>
                                     <th className="px-6 py-4 border-b border-slate-100">Amount</th>
-                                    <th className="px-6 py-4 border-b border-slate-100">Type</th>
-                                    <th className="px-6 py-4 border-b border-slate-100">Status</th>
+                                    <th className="px-6 py-4 border-b border-slate-100">Payment Mode</th>
+                                    <th className="px-6 py-4 border-b border-slate-100">Payment Status</th>
                                     <th className="px-6 py-4 rounded-tr-2xl border-b border-slate-100">Date</th>
                                 </tr>
                             </thead>
@@ -108,28 +110,41 @@ const Transactions = () => {
                                         </td>
                                     </tr>
                                 ) : (
-                                    transactions.map((txn) => (
-                                        <tr key={txn.razorpayPaymentId || txn.razorpayOrderId || txn.orderId || txn.id} className="hover:bg-slate-50/50 transition-colors duration-150 group">
-                                            <td className="px-6 py-4 font-mono text-[12px] text-slate-500 tracking-wider">
-                                                {txn.razorpayPaymentId || txn.razorpayOrderId || txn.orderId || txn.transactionId || txn.id}
-                                            </td>
-                                            <td className="px-6 py-4 font-semibold text-slate-800 text-[14px]">
-                                                {txn.user?.name || "Unknown"}
-                                            </td>
-                                            <td className="px-6 py-4 font-bold text-slate-800 text-[14px]">₹{txn.totalAmount ?? txn.amount ?? 0}</td>
-                                            <td className="px-6 py-4 text-slate-500 text-[13px] font-medium capitalize">
-                                                {txn.type || "Order"}
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${getStatusColor(getTxnStatus(txn))}`}>
-                                                    {getTxnStatus(txn)}
-                                                </span>
-                                            </td>
-                                            <td className="px-6 py-4 text-slate-500 text-[13px] font-medium">
-                                                {formatDateTime(txn.timestamp || txn.createdAt)}
-                                            </td>
-                                        </tr>
-                                    ))
+                                    transactions.map((txn, idx) => {
+                                        const mode = getPaymentMode(txn);
+                                        const isCod = mode === "COD";
+                                        const status = getTxnStatus(txn);
+                                        const txnId = txn.transactionId || txn.razorpayPaymentId || (isCod ? `COD-${(txn.customOrderId || txn.orderId || `TXN${idx}`).slice(-8).toUpperCase()}` : txn.razorpayOrderId || txn.orderId);
+
+                                        return (
+                                            <tr key={txn.transactionId || txn.razorpayPaymentId || txn.orderId || idx} className="hover:bg-slate-50/50 transition-colors duration-150 group">
+                                                <td className="px-6 py-4 font-mono text-[12px] text-slate-600 tracking-wider">
+                                                    {txnId}
+                                                </td>
+                                                <td className="px-6 py-4 font-semibold text-slate-800 text-[14px]">
+                                                    {txn.user?.name || "Customer"}
+                                                </td>
+                                                <td className="px-6 py-4 font-bold text-slate-800 text-[14px]">₹{txn.totalAmount ?? txn.amount ?? 0}</td>
+                                                <td className="px-6 py-4">
+                                                    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${
+                                                        isCod
+                                                            ? "bg-purple-50 text-purple-700 border-purple-200"
+                                                            : "bg-blue-50 text-blue-700 border-blue-200"
+                                                    }`}>
+                                                        {mode}
+                                                    </span>
+                                                </td>
+                                                <td className="px-6 py-4">
+                                                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${getStatusColor(status, mode)}`}>
+                                                        ● {status}
+                                                    </span>
+                                                </td>
+                                                <td className="px-6 py-4 text-slate-500 text-[13px] font-medium">
+                                                    {formatDateTime(txn.timestamp || txn.createdAt)}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
                                 )}
                             </tbody>
                         </table>

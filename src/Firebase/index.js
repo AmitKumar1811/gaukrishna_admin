@@ -6,12 +6,12 @@ import { getStorage } from "firebase/storage";
 import { getMessaging } from "firebase/messaging";
 import { getFunctions } from "firebase/functions";
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyDummyKeyUntukTesting00000000000",
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "gaukrishna-be8c8.firebaseapp.com",
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "gaukrishna-be8c8",
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "gaukrishna-be8c8.firebasestorage.app",
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "123456789012",
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:123456789012:web:1234567890123456789012",
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || "AIzaSyDS0CIOR3D2xLT3kA8jB-4N8l0H9KZR-vA",
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || "active-axle-316817.firebaseapp.com",
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || "active-axle-316817",
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || "active-axle-316817.firebasestorage.app",
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || "378850625567",
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || "1:378850625567:web:2bdfd1e77728417b43ad2a",
 };
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
