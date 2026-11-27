@@ -137,6 +137,9 @@ const ContactUs = () => {
                                                     <div className="flex flex-col">
                                                         <p className="text-[14px] font-bold text-slate-800">{contact.name}</p>
                                                         <p className="text-[12px] text-slate-400 font-medium mt-0.5">{contact.email}</p>
+                                                        {contact.phone && (
+                                                            <p className="text-[12px] text-slate-500 font-medium mt-0.5">+91 {contact.phone}</p>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </td>
@@ -214,14 +217,20 @@ const ContactUs = () => {
                             </button>
                         </div>
                         <div className="p-8 space-y-6">
-                            <div className="grid grid-cols-2 gap-6">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
                                 <div>
                                     <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Customer Name</label>
                                     <p className="text-[14px] font-bold text-slate-800">{selectedContact.name}</p>
                                 </div>
                                 <div>
                                     <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Email Address</label>
-                                    <p className="text-[14px] font-medium text-slate-500">{selectedContact.email}</p>
+                                    <p className="text-[14px] font-medium text-slate-500 break-all">{selectedContact.email}</p>
+                                </div>
+                                <div>
+                                    <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Phone Number</label>
+                                    <p className="text-[14px] font-medium text-slate-700">
+                                        {selectedContact.phone ? `+91 ${selectedContact.phone}` : 'Not provided'}
+                                    </p>
                                 </div>
                             </div>
                             <div>
