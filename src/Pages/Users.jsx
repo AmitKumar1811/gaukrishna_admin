@@ -15,7 +15,8 @@ import {
     FiSearch, 
     FiX, 
     FiRotateCcw, 
-    FiUsers 
+    FiUsers,
+    FiClock
 } from "react-icons/fi";
 
 const Users = () => {
@@ -29,6 +30,9 @@ const Users = () => {
     const [sortBy, setSortBy] = useState("latest"); // default: newest first
     const [statusFilter, setStatusFilter] = useState("all");
     const [roleFilter, setRoleFilter] = useState("all");
+    const [dateRange, setDateRange] = useState("all");
+    const [hasPhone, setHasPhone] = useState("all");
+    const [authMethod, setAuthMethod] = useState("all");
 
     // Debounce search input
     useEffect(() => {
@@ -51,6 +55,9 @@ const Users = () => {
             if (debouncedSearch) params.append("search", debouncedSearch);
             if (roleFilter !== "all") params.append("role", roleFilter);
             if (statusFilter !== "all") params.append("status", statusFilter);
+            if (dateRange !== "all") params.append("dateRange", dateRange);
+            if (hasPhone !== "all") params.append("hasPhone", hasPhone);
+            if (authMethod !== "all") params.append("authMethod", authMethod);
 
             const response = await api.get(`${USERS}?${params.toString()}`);
             const payload = response.data;
@@ -76,6 +83,38 @@ const Users = () => {
                     filtered = filtered.filter(u => !u.isBlocked);
                 } else if (statusFilter === "blocked") {
                     filtered = filtered.filter(u => u.isBlocked);
+                }
+                if (dateRange !== "all") {
+                    const now = new Date();
+                    filtered = filtered.filter(u => {
+                        if (!u.createdAt) return false;
+                        const d = new Date(u.createdAt);
+                        if (dateRange === "today") {
+                            const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+                            return d >= startOfToday;
+                        } else if (dateRange === "yesterday") {
+                            const startOfYesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 0, 0, 0, 0);
+                            const endOfYesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+                            return d >= startOfYesterday && d < endOfYesterday;
+                        } else if (dateRange === "week") {
+                            const past7Days = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+                            return d >= past7Days;
+                        } else if (dateRange === "month") {
+                            const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+                            return d >= startOfMonth;
+                        }
+                        return true;
+                    });
+                }
+                if (hasPhone === "yes") {
+                    filtered = filtered.filter(u => u.phone && String(u.phone).trim() !== "");
+                } else if (hasPhone === "no") {
+                    filtered = filtered.filter(u => !u.phone || String(u.phone).trim() === "");
+                }
+                if (authMethod === "google") {
+                    filtered = filtered.filter(u => u.googleId);
+                } else if (authMethod === "email") {
+                    filtered = filtered.filter(u => !u.googleId);
                 }
 
                 // Sort: Default latest
@@ -111,7 +150,7 @@ const Users = () => {
         } finally {
             dispatch(setLoading(false));
         }
-    }, [dispatch, page, limit, sortBy, debouncedSearch, roleFilter, statusFilter]);
+    }, [dispatch, page, limit, sortBy, debouncedSearch, roleFilter, statusFilter, dateRange, hasPhone, authMethod]);
 
     useEffect(() => {
         fetchUsers();
@@ -133,7 +172,13 @@ const Users = () => {
     };
 
     const hasActiveFilters = Boolean(
-        searchTerm || sortBy !== "latest" || statusFilter !== "all" || roleFilter !== "all"
+        searchTerm || 
+        sortBy !== "latest" || 
+        statusFilter !== "all" || 
+        roleFilter !== "all" ||
+        dateRange !== "all" ||
+        hasPhone !== "all" ||
+        authMethod !== "all"
     );
 
     const handleResetFilters = () => {
@@ -142,6 +187,9 @@ const Users = () => {
         setSortBy("latest");
         setStatusFilter("all");
         setRoleFilter("all");
+        setDateRange("all");
+        setHasPhone("all");
+        setAuthMethod("all");
         dispatch(setPage(1));
     };
 
@@ -153,6 +201,13 @@ const Users = () => {
         const date = new Date(value);
         if (Number.isNaN(date.getTime())) return "-";
         return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    };
+
+    const formatTime = (value) => {
+        if (!value) return "";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "";
+        return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
     };
 
     return (
@@ -168,39 +223,53 @@ const Users = () => {
                 </div>
 
                 {/* Filters & Search Toolbar */}
-                <div className="bg-white p-4 md:p-5 rounded-2xl shadow-card border border-slate-100 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
-                    {/* Search Input */}
-                    <div className="relative flex-1 min-w-[240px]">
-                        <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                        <input
-                            type="text"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            placeholder="Search by name, email, or phone..."
-                            className="w-full pl-10 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[13px] text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all font-medium"
-                        />
-                        {searchTerm && (
+                <div className="bg-white p-4 md:p-5 rounded-2xl shadow-card border border-slate-100 flex flex-col gap-3">
+                    {/* Top Row: Search + Reset */}
+                    <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                        <div className="relative flex-1">
+                            <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                            <input
+                                type="text"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                placeholder="Search by name, email, or phone..."
+                                className="w-full pl-10 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[13px] text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all font-medium"
+                            />
+                            {searchTerm && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchTerm("")}
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                                >
+                                    <FiX className="w-4 h-4" />
+                                </button>
+                            )}
+                        </div>
+
+                        {hasActiveFilters && (
                             <button
                                 type="button"
-                                onClick={() => setSearchTerm("")}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                                onClick={handleResetFilters}
+                                className="px-3.5 py-2.5 text-[12px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                title="Reset all filters"
                             >
-                                <FiX className="w-4 h-4" />
+                                <FiRotateCcw className="w-3.5 h-3.5" />
+                                Reset Filters
                             </button>
                         )}
                     </div>
 
-                    {/* Filter Dropdowns */}
-                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+                    {/* Bottom Row: Filter Dropdowns */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-2 border-t border-slate-100">
                         {/* Sort By (Default: Latest First) */}
-                        <div className="min-w-[155px] flex-1 sm:flex-initial">
+                        <div>
                             <select
                                 value={sortBy}
                                 onChange={(e) => {
                                     setSortBy(e.target.value);
                                     dispatch(setPage(1));
                                 }}
-                                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[13px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
+                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
                             >
                                 <option value="latest">Sort: Newest First</option>
                                 <option value="oldest">Sort: Oldest First</option>
@@ -209,65 +278,86 @@ const Users = () => {
                             </select>
                         </div>
 
+                        {/* Joined Date Filter */}
+                        <div>
+                            <select
+                                value={dateRange}
+                                onChange={(e) => {
+                                    setDateRange(e.target.value);
+                                    dispatch(setPage(1));
+                                }}
+                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
+                            >
+                                <option value="all">Joined: All Time</option>
+                                <option value="today">Joined: Today</option>
+                                <option value="yesterday">Joined: Yesterday</option>
+                                <option value="week">Joined: Last 7 Days</option>
+                                <option value="month">Joined: This Month</option>
+                            </select>
+                        </div>
+
                         {/* Status Filter */}
-                        <div className="min-w-[125px] flex-1 sm:flex-initial">
+                        <div>
                             <select
                                 value={statusFilter}
                                 onChange={(e) => {
                                     setStatusFilter(e.target.value);
                                     dispatch(setPage(1));
                                 }}
-                                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[13px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
+                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
                             >
-                                <option value="all">All Status</option>
+                                <option value="all">Status: All</option>
                                 <option value="active">Active Only</option>
                                 <option value="blocked">Blocked Only</option>
                             </select>
                         </div>
 
                         {/* Role Filter */}
-                        <div className="min-w-[125px] flex-1 sm:flex-initial">
+                        <div>
                             <select
                                 value={roleFilter}
                                 onChange={(e) => {
                                     setRoleFilter(e.target.value);
                                     dispatch(setPage(1));
                                 }}
-                                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[13px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
+                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
                             >
-                                <option value="all">All Roles</option>
+                                <option value="all">Role: All Roles</option>
                                 <option value="user">Customers</option>
                                 <option value="admin">Admins</option>
                             </select>
                         </div>
 
+                        {/* Auth / Sign-in Provider */}
+                        <div>
+                            <select
+                                value={authMethod}
+                                onChange={(e) => {
+                                    setAuthMethod(e.target.value);
+                                    dispatch(setPage(1));
+                                }}
+                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
+                            >
+                                <option value="all">Auth: All Methods</option>
+                                <option value="google">Google Login</option>
+                                <option value="email">Email / Password</option>
+                            </select>
+                        </div>
+
                         {/* Limit / Page Size */}
-                        <div className="min-w-[110px]">
+                        <div>
                             <select
                                 value={limit || 10}
                                 onChange={(e) => {
                                     dispatch(setLimit(Number(e.target.value)));
                                 }}
-                                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[13px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
+                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
                             >
                                 <option value={10}>10 / page</option>
                                 <option value={25}>25 / page</option>
                                 <option value={50}>50 / page</option>
                             </select>
                         </div>
-
-                        {/* Reset Filters Button */}
-                        {hasActiveFilters && (
-                            <button
-                                type="button"
-                                onClick={handleResetFilters}
-                                className="px-3 py-2.5 text-[12px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                                title="Reset all filters"
-                            >
-                                <FiRotateCcw className="w-3.5 h-3.5" />
-                                Reset
-                            </button>
-                        )}
                     </div>
                 </div>
 
@@ -281,7 +371,7 @@ const Users = () => {
                                     <th className="py-4 px-6 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-100">Contact</th>
                                     <th className="py-4 px-6 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-100">Role</th>
                                     <th className="py-4 px-6 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-100">Status</th>
-                                    <th className="py-4 px-6 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-100">Joined Date</th>
+                                    <th className="py-4 px-6 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-100">Joined Date & Time</th>
                                     <th className="py-4 px-6 font-semibold uppercase text-[11px] tracking-wider border-b border-slate-100 text-right rounded-tr-2xl">Actions</th>
                                 </tr>
                             </thead>
@@ -319,7 +409,14 @@ const Users = () => {
                                         <tr key={user._id || user.id} className="hover:bg-slate-50/50 transition-colors duration-150 group">
                                             <td className="px-6 py-4">
                                                 <div className="flex flex-col">
-                                                    <span className="font-semibold text-slate-800 text-[14px] capitalize">{user.name || "Unknown"}</span>
+                                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                                        <span className="font-semibold text-slate-800 text-[14px] capitalize">{user.name || "Unknown"}</span>
+                                                        {user.googleId && (
+                                                            <span className="inline-flex items-center px-1.5 py-0.5 bg-red-50 text-red-600 border border-red-200 rounded text-[9px] font-bold uppercase tracking-wider" title="Signed in with Google">
+                                                                Google
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                     <span className="text-[11px] text-slate-400 font-mono tracking-wider mt-0.5">
                                                         ID: {(user._id || user.id || "").slice(-8) || "-"}
                                                     </span>
@@ -341,8 +438,18 @@ const Users = () => {
                                                     {user.isBlocked ? "Blocked" : "Active"}
                                                 </span>
                                             </td>
-                                            <td className="px-6 py-4 text-slate-500 text-[13px] font-medium">
-                                                {formatDate(user.createdAt)}
+                                            <td className="px-6 py-4">
+                                                <div className="flex flex-col">
+                                                    <span className="text-[13px] font-semibold text-slate-800">
+                                                        {formatDate(user.createdAt)}
+                                                    </span>
+                                                    {user.createdAt && (
+                                                        <span className="text-[11px] text-slate-400 font-medium flex items-center gap-1 mt-0.5">
+                                                            <FiClock className="w-3 h-3 text-slate-400" />
+                                                            {formatTime(user.createdAt)}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </td>
                                             <td className="px-6 py-4 text-right whitespace-nowrap relative">
                                                 <button
