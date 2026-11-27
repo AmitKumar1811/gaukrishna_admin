@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { useSelector, useDispatch } from "react-redux";
 import { fetchContacts, updateContactStatus, solveInquiry, deleteContact } from "../store/contactSlice";
-import { FiMail, FiCheckCircle, FiX, FiTrash2, FiMoreVertical, FiEye } from "react-icons/fi";
+import { FiMail, FiCheckCircle, FiX, FiTrash2, FiMoreVertical, FiEye, FiPhone } from "react-icons/fi";
 
 const ContactUs = () => {
     const navigate = useNavigate();
@@ -55,6 +55,19 @@ const ContactUs = () => {
         const matchesDate = !dateFilter || new Date(c.createdAt).setHours(0, 0, 0, 0) === new Date(dateFilter).setHours(0, 0, 0, 0);
         return matchesStatus && matchesDate;
     });
+
+    const getContactPhone = (contact) => {
+        if (!contact) return "";
+        const raw = contact.phone || contact.number || contact.phoneNumber || contact.mobile || contact.contactNumber || contact.contact;
+        if (!raw) return "";
+        const str = String(raw).trim();
+        if (!str) return "";
+        if (str.startsWith("+")) return str;
+        const digits = str.replace(/\D/g, "");
+        if (digits.length === 10) return `+91 ${digits}`;
+        if (digits.length === 12 && digits.startsWith("91")) return `+91 ${digits.slice(2)}`;
+        return str;
+    };
 
     const getStatusBadge = (status) => {
         switch (status) {
@@ -137,8 +150,15 @@ const ContactUs = () => {
                                                     <div className="flex flex-col">
                                                         <p className="text-[14px] font-bold text-slate-800">{contact.name}</p>
                                                         <p className="text-[12px] text-slate-400 font-medium mt-0.5">{contact.email}</p>
-                                                        {contact.phone && (
-                                                            <p className="text-[12px] text-slate-500 font-medium mt-0.5">+91 {contact.phone}</p>
+                                                        {getContactPhone(contact) && (
+                                                            <a 
+                                                                href={`tel:${getContactPhone(contact).replace(/\s+/g, '')}`}
+                                                                onClick={(e) => e.stopPropagation()}
+                                                                className="text-[12px] text-slate-500 hover:text-brand-600 font-medium mt-0.5 inline-flex items-center gap-1 transition-colors"
+                                                            >
+                                                                <FiPhone className="w-3 h-3 text-slate-400" />
+                                                                {getContactPhone(contact)}
+                                                            </a>
                                                         )}
                                                     </div>
                                                 </div>
@@ -224,13 +244,26 @@ const ContactUs = () => {
                                 </div>
                                 <div>
                                     <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Email Address</label>
-                                    <p className="text-[14px] font-medium text-slate-500 break-all">{selectedContact.email}</p>
+                                    <a 
+                                        href={`mailto:${selectedContact.email}`}
+                                        className="text-[14px] font-medium text-slate-600 hover:text-brand-600 hover:underline break-all block"
+                                    >
+                                        {selectedContact.email}
+                                    </a>
                                 </div>
                                 <div>
                                     <label className="block text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Phone Number</label>
-                                    <p className="text-[14px] font-medium text-slate-700">
-                                        {selectedContact.phone ? `+91 ${selectedContact.phone}` : 'Not provided'}
-                                    </p>
+                                    {getContactPhone(selectedContact) ? (
+                                        <a 
+                                            href={`tel:${getContactPhone(selectedContact).replace(/\s+/g, '')}`}
+                                            className="text-[14px] font-semibold text-brand-600 hover:underline inline-flex items-center gap-1.5"
+                                        >
+                                            <FiPhone className="w-3.5 h-3.5 text-brand-500" />
+                                            {getContactPhone(selectedContact)}
+                                        </a>
+                                    ) : (
+                                        <p className="text-[14px] font-medium text-slate-400 italic">Not provided</p>
+                                    )}
                                 </div>
                             </div>
                             <div>
