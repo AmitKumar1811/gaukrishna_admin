@@ -1,13 +1,22 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { setUsers, setLoading, setPage } from "../store/userSlice";
+import { setUsers, setLoading, setPage, setLimit } from "../store/userSlice";
 import api from "../../services/AxiosInstance";
 import { USERS } from "../services/Admin/adminEndPoints";
 import { toast } from "react-toastify";
 import Pagination from "../components/Pagiantion";
 
 import { useNavigate } from "react-router-dom";
-import { FiMoreVertical, FiEye, FiSlash, FiCheckCircle } from "react-icons/fi";
+import { 
+    FiMoreVertical, 
+    FiEye, 
+    FiSlash, 
+    FiCheckCircle, 
+    FiSearch, 
+    FiX, 
+    FiRotateCcw, 
+    FiUsers 
+} from "react-icons/fi";
 
 const Users = () => {
     const dispatch = useDispatch();
@@ -15,26 +24,85 @@ const Users = () => {
     const { users, loading, totalUsers, page, limit } = useSelector((state) => state.users);
 
     const [activeDropdown, setActiveDropdown] = useState(null);
+    const [searchTerm, setSearchTerm] = useState("");
+    const [debouncedSearch, setDebouncedSearch] = useState("");
+    const [sortBy, setSortBy] = useState("latest"); // default: newest first
+    const [statusFilter, setStatusFilter] = useState("all");
+    const [roleFilter, setRoleFilter] = useState("all");
+
+    // Debounce search input
+    useEffect(() => {
+        const handler = setTimeout(() => {
+            setDebouncedSearch(searchTerm);
+            dispatch(setPage(1));
+        }, 300);
+        return () => clearTimeout(handler);
+    }, [searchTerm, dispatch]);
 
     const fetchUsers = useCallback(async () => {
         dispatch(setLoading(true));
         try {
-            const response = await api.get(`${USERS}?page=${page}&limit=${limit}`);
+            const currentLimit = limit || 10;
+            const params = new URLSearchParams({
+                page: String(page),
+                limit: String(currentLimit),
+                sortBy,
+            });
+            if (debouncedSearch) params.append("search", debouncedSearch);
+            if (roleFilter !== "all") params.append("role", roleFilter);
+            if (statusFilter !== "all") params.append("status", statusFilter);
+
+            const response = await api.get(`${USERS}?${params.toString()}`);
             const payload = response.data;
 
-            const usersData = Array.isArray(payload)
-                ? payload
-                : payload?.data || payload?.users || [];
+            let usersData = [];
+            let total = 0;
 
-            const total =
-                (Array.isArray(payload) ? payload.length : (payload?.totalUsers ?? payload?.total)) ??
-                usersData.length;
+            if (Array.isArray(payload)) {
+                // Client-side fallback if backend returns raw array
+                let filtered = [...payload];
+                if (debouncedSearch) {
+                    const q = debouncedSearch.toLowerCase();
+                    filtered = filtered.filter(u =>
+                        (u.name && u.name.toLowerCase().includes(q)) ||
+                        (u.email && u.email.toLowerCase().includes(q)) ||
+                        (u.phone && u.phone.toLowerCase().includes(q))
+                    );
+                }
+                if (roleFilter !== "all") {
+                    filtered = filtered.filter(u => (u.role || "user").toLowerCase() === roleFilter.toLowerCase());
+                }
+                if (statusFilter === "active") {
+                    filtered = filtered.filter(u => !u.isBlocked);
+                } else if (statusFilter === "blocked") {
+                    filtered = filtered.filter(u => u.isBlocked);
+                }
+
+                // Sort: Default latest
+                filtered.sort((a, b) => {
+                    if (sortBy === "oldest") {
+                        return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+                    } else if (sortBy === "name_asc") {
+                        return (a.name || "").localeCompare(b.name || "");
+                    } else if (sortBy === "name_desc") {
+                        return (b.name || "").localeCompare(a.name || "");
+                    }
+                    return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+                });
+
+                total = filtered.length;
+                const start = (page - 1) * currentLimit;
+                usersData = filtered.slice(start, start + currentLimit);
+            } else {
+                usersData = payload?.data || payload?.users || [];
+                total = (payload?.totalUsers ?? payload?.total) ?? usersData.length;
+            }
 
             dispatch(
                 setUsers({
                     users: usersData,
                     total,
-                    limit: payload?.limit || limit || 10,
+                    limit: currentLimit,
                 }),
             );
         } catch (error) {
@@ -43,7 +111,7 @@ const Users = () => {
         } finally {
             dispatch(setLoading(false));
         }
-    }, [dispatch, page, limit]);
+    }, [dispatch, page, limit, sortBy, debouncedSearch, roleFilter, statusFilter]);
 
     useEffect(() => {
         fetchUsers();
@@ -64,6 +132,19 @@ const Users = () => {
         }
     };
 
+    const hasActiveFilters = Boolean(
+        searchTerm || sortBy !== "latest" || statusFilter !== "all" || roleFilter !== "all"
+    );
+
+    const handleResetFilters = () => {
+        setSearchTerm("");
+        setDebouncedSearch("");
+        setSortBy("latest");
+        setStatusFilter("all");
+        setRoleFilter("all");
+        dispatch(setPage(1));
+    };
+
     const safeLimit = limit || 10;
     const totalPages = Math.max(1, Math.ceil((totalUsers || 0) / safeLimit));
 
@@ -76,13 +157,117 @@ const Users = () => {
 
     return (
         <div className="p-6 md:p-8 bg-slate-50 min-h-screen animate-fade-in relative">
-            <div className="max-w-7xl mx-auto space-y-8">
+            <div className="max-w-7xl mx-auto space-y-6">
                 
                 {/* Page Header */}
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                     <div>
                         <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Users</h1>
-                        <p className="text-slate-500 text-sm font-medium mt-1">Manage your registered customers and their accounts.</p>
+                        <p className="text-slate-500 text-sm font-medium mt-1">Manage registered customers and administrator accounts.</p>
+                    </div>
+                </div>
+
+                {/* Filters & Search Toolbar */}
+                <div className="bg-white p-4 md:p-5 rounded-2xl shadow-card border border-slate-100 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+                    {/* Search Input */}
+                    <div className="relative flex-1 min-w-[240px]">
+                        <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                        <input
+                            type="text"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            placeholder="Search by name, email, or phone..."
+                            className="w-full pl-10 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[13px] text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all font-medium"
+                        />
+                        {searchTerm && (
+                            <button
+                                type="button"
+                                onClick={() => setSearchTerm("")}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                            >
+                                <FiX className="w-4 h-4" />
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Filter Dropdowns */}
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+                        {/* Sort By (Default: Latest First) */}
+                        <div className="min-w-[155px] flex-1 sm:flex-initial">
+                            <select
+                                value={sortBy}
+                                onChange={(e) => {
+                                    setSortBy(e.target.value);
+                                    dispatch(setPage(1));
+                                }}
+                                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[13px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
+                            >
+                                <option value="latest">Sort: Newest First</option>
+                                <option value="oldest">Sort: Oldest First</option>
+                                <option value="name_asc">Name: A to Z</option>
+                                <option value="name_desc">Name: Z to A</option>
+                            </select>
+                        </div>
+
+                        {/* Status Filter */}
+                        <div className="min-w-[125px] flex-1 sm:flex-initial">
+                            <select
+                                value={statusFilter}
+                                onChange={(e) => {
+                                    setStatusFilter(e.target.value);
+                                    dispatch(setPage(1));
+                                }}
+                                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[13px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
+                            >
+                                <option value="all">All Status</option>
+                                <option value="active">Active Only</option>
+                                <option value="blocked">Blocked Only</option>
+                            </select>
+                        </div>
+
+                        {/* Role Filter */}
+                        <div className="min-w-[125px] flex-1 sm:flex-initial">
+                            <select
+                                value={roleFilter}
+                                onChange={(e) => {
+                                    setRoleFilter(e.target.value);
+                                    dispatch(setPage(1));
+                                }}
+                                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[13px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
+                            >
+                                <option value="all">All Roles</option>
+                                <option value="user">Customers</option>
+                                <option value="admin">Admins</option>
+                            </select>
+                        </div>
+
+                        {/* Limit / Page Size */}
+                        <div className="min-w-[110px]">
+                            <select
+                                value={limit || 10}
+                                onChange={(e) => {
+                                    dispatch(setLimit(Number(e.target.value)));
+                                }}
+                                className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[13px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
+                            >
+                                <option value={10}>10 / page</option>
+                                <option value={25}>25 / page</option>
+                                <option value={50}>50 / page</option>
+                            </select>
+                        </div>
+
+                        {/* Reset Filters Button */}
+                        {hasActiveFilters && (
+                            <button
+                                type="button"
+                                onClick={handleResetFilters}
+                                className="px-3 py-2.5 text-[12px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                                title="Reset all filters"
+                            >
+                                <FiRotateCcw className="w-3.5 h-3.5" />
+                                Reset
+                            </button>
+                        )}
                     </div>
                 </div>
 
@@ -112,8 +297,21 @@ const Users = () => {
                                     </tr>
                                 ) : users.length === 0 ? (
                                     <tr>
-                                        <td colSpan="6" className="px-6 py-12 text-center text-slate-500 font-semibold">
-                                            No users found.
+                                        <td colSpan="6" className="px-6 py-16 text-center text-slate-400">
+                                            <div className="flex flex-col items-center">
+                                                <div className="bg-slate-50 p-4 rounded-full mb-3">
+                                                    <FiUsers className="w-8 h-8 text-slate-300 stroke-[1.5]" />
+                                                </div>
+                                                <p className="font-semibold text-slate-600 text-base">No users found</p>
+                                                {hasActiveFilters && (
+                                                    <button
+                                                        onClick={handleResetFilters}
+                                                        className="mt-2 text-xs text-brand-600 hover:text-brand-700 font-bold underline cursor-pointer"
+                                                    >
+                                                        Clear filters & search
+                                                    </button>
+                                                )}
+                                            </div>
                                         </td>
                                     </tr>
                                 ) : (
@@ -195,13 +393,20 @@ const Users = () => {
                         </table>
                     </div>
                     
-                    {/* Pagination */}
-                    <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex justify-end">
-                        <Pagination
-                            pageCount={totalPages}
-                            pageValue={page - 1}
-                            setPage={handlePageChange}
-                        />
+                    {/* Pagination & Count Footer */}
+                    <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <p className="text-xs font-semibold text-slate-500">
+                            {totalUsers === 0
+                                ? "No users"
+                                : `Showing ${Math.min((page - 1) * safeLimit + 1, totalUsers)}–${Math.min(page * safeLimit, totalUsers)} of ${totalUsers} users`}
+                        </p>
+                        <div className="flex justify-end">
+                            <Pagination
+                                pageCount={totalPages}
+                                pageValue={page - 1}
+                                setPage={handlePageChange}
+                            />
+                        </div>
                     </div>
                 </div>
             </div>

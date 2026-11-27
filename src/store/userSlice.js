@@ -20,6 +20,10 @@ const userSlice = createSlice({
         setPage: (state, action) => {
             state.page = action.payload;
         },
+        setLimit: (state, action) => {
+            state.limit = action.payload;
+            state.page = 1;
+        },
         setLoading: (state, action) => {
             state.loading = action.payload;
         },
@@ -30,6 +34,6 @@ const userSlice = createSlice({
     },
 });
 
-export const { setUsers, setPage, setLoading, setError } = userSlice.actions;
+export const { setUsers, setPage, setLimit, setLoading, setError } = userSlice.actions;
 
 export default userSlice.reducer;
