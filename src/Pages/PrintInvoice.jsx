@@ -68,8 +68,8 @@ const PrintInvoice = () => {
                 <div className="w-1/3">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Payment Info:</h3>
                     <p className="text-sm text-slate-600"><span className="font-bold">Status:</span> {order.paymentStatus?.toUpperCase()}</p>
-                    {order.razorpayPaymentId && (
-                        <p className="text-sm text-slate-600"><span className="font-bold">Txn ID:</span> {order.razorpayPaymentId}</p>
+                    {order.cashfreePaymentId && (
+                        <p className="text-sm text-slate-600"><span className="font-bold">Txn ID:</span> {order.cashfreePaymentId}</p>
                     )}
                 </div>
             </div>

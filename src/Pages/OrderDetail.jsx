@@ -62,7 +62,7 @@ const OrderDetail = () => {
     const paymentStatus = tracking?.paymentStatus || order?.paymentStatus;
     const deliveryStatus = tracking?.deliveryStatus || order?.delhiveryShipmentStatus;
     const displayOrderId = order?.customOrderId || tracking?.customOrderId || order?._id || order?.id;
-    const paymentMethod = (order?.paymentMethod || (order?.razorpayPaymentId ? "PREPAID" : "COD")).toUpperCase();
+    const paymentMethod = (order?.paymentMethod || (order?.cashfreePaymentId ? "PREPAID" : "COD")).toUpperCase();
     const isCod = paymentMethod === "COD";
 
     const timeline = useMemo(() => {
@@ -478,16 +478,16 @@ const OrderDetail = () => {
                                     </div>
                                 )}
 
-                                {order.razorpayPaymentId && (
+                                {order.cashfreePaymentId && (
                                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                                         <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mb-1">Payment ID</p>
-                                        <p className="text-sm font-mono text-slate-700 truncate">{order.razorpayPaymentId}</p>
+                                        <p className="text-sm font-mono text-slate-700 truncate">{order.cashfreePaymentId}</p>
                                     </div>
                                 )}
-                                {order.razorpayOrderId && (
+                                {order.cashfreeOrderId && (
                                     <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
                                         <p className="text-xs text-slate-400 font-medium uppercase tracking-wider mb-1">Order Ref</p>
-                                        <p className="text-sm font-mono text-slate-700 truncate">{order.razorpayOrderId}</p>
+                                        <p className="text-sm font-mono text-slate-700 truncate">{order.cashfreeOrderId}</p>
                                     </div>
                                 )}
                             </div>

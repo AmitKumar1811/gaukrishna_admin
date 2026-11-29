@@ -60,7 +60,7 @@ const Transactions = () => {
     };
 
     const getTxnStatus = (txn) => txn?.paymentStatus || txn?.orderStatus || txn?.status || "pending";
-    const getPaymentMode = (txn) => (txn?.paymentMethod || (txn?.razorpayPaymentId ? "PREPAID" : "COD")).toUpperCase();
+    const getPaymentMode = (txn) => (txn?.paymentMethod || (txn?.cashfreePaymentId ? "PREPAID" : "COD")).toUpperCase();
 
     return (
         <div className="p-6 md:p-8 bg-slate-50 min-h-screen animate-fade-in relative">
@@ -114,10 +114,10 @@ const Transactions = () => {
                                         const mode = getPaymentMode(txn);
                                         const isCod = mode === "COD";
                                         const status = getTxnStatus(txn);
-                                        const txnId = txn.transactionId || txn.razorpayPaymentId || (isCod ? `COD-${(txn.customOrderId || txn.orderId || `TXN${idx}`).slice(-8).toUpperCase()}` : txn.razorpayOrderId || txn.orderId);
+                                        const txnId = txn.transactionId || txn.cashfreePaymentId || (isCod ? `COD-${(txn.customOrderId || txn.orderId || `TXN${idx}`).slice(-8).toUpperCase()}` : txn.cashfreeOrderId || txn.orderId);
 
                                         return (
-                                            <tr key={txn.transactionId || txn.razorpayPaymentId || txn.orderId || idx} className="hover:bg-slate-50/50 transition-colors duration-150 group">
+                                            <tr key={txn.transactionId || txn.cashfreePaymentId || txn.orderId || idx} className="hover:bg-slate-50/50 transition-colors duration-150 group">
                                                 <td className="px-6 py-4 font-mono text-[12px] text-slate-600 tracking-wider">
                                                     {txnId}
                                                 </td>

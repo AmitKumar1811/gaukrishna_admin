@@ -114,8 +114,8 @@ const Orders = () => {
                                     </tr>
                                 ) : (
                                     orders.map((order) => {
-                                        const isCod = (order.paymentMethod || "").toUpperCase() === "COD" || (!order.razorpayPaymentId && !order.paymentMethod);
-                                        const payMethod = order.paymentMethod || (order.razorpayPaymentId ? "PREPAID" : "COD");
+                                        const isCod = (order.paymentMethod || "").toUpperCase() === "COD" || (!order.cashfreePaymentId && !order.paymentMethod);
+                                        const payMethod = order.paymentMethod || (order.cashfreePaymentId ? "PREPAID" : "COD");
                                         const payStatus = order.paymentStatus || (isCod ? "pending" : "unpaid");
 
                                         return (
