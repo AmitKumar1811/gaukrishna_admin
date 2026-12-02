@@ -164,7 +164,6 @@ const Coupons = () => {
                         <span className="text-lg font-bold leading-none">+</span> Add Coupon
                     </button>
                 </div>
-
                 <div className="bg-white rounded-2xl shadow-card border border-slate-100 overflow-visible">
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
@@ -212,11 +211,10 @@ const Coupons = () => {
                                             <td className="px-6 py-4">
                                                 <button
                                                     onClick={() => handleToggle(coupon)}
-                                                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${
-                                                        coupon.isActive
+                                                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${coupon.isActive
                                                             ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                                                             : "bg-slate-100 text-slate-500 border-slate-200"
-                                                    }`}
+                                                        }`}
                                                 >
                                                     {coupon.isActive ? "Active" : "Inactive"}
                                                 </button>
