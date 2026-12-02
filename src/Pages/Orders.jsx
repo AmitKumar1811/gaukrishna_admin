@@ -5,7 +5,7 @@ import api from "../../services/AxiosInstance";
 import { ORDERS } from "../../services/Admin/adminEndPoints";
 import { toast } from "react-toastify";
 import Pagination from "../components/Pagiantion";
-import QuickDateFilterBar from "../Components/QuickDateFilterBar";
+import QuickDateFilterBar from "../components/QuickDateFilterBar";
 import { appendDateFilterParams } from "../utils/dateFilters";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { FiCalendar, FiCheckCircle, FiDollarSign, FiEye, FiShoppingBag } from "react-icons/fi";

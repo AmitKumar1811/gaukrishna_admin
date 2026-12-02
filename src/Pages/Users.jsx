@@ -7,7 +7,7 @@ import { toast } from "react-toastify";
 import Pagination from "../components/Pagiantion";
 
 import { useNavigate, useSearchParams } from "react-router-dom";
-import QuickDateFilterBar from "../Components/QuickDateFilterBar";
+import QuickDateFilterBar from "../components/QuickDateFilterBar";
 import { appendDateFilterParams } from "../utils/dateFilters";
 import { 
     FiMoreVertical, 
