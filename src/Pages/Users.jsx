@@ -6,33 +6,45 @@ import { USERS } from "../services/Admin/adminEndPoints";
 import { toast } from "react-toastify";
 import Pagination from "../components/Pagiantion";
 
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import QuickDateFilterBar from "../Components/QuickDateFilterBar";
+import { appendDateFilterParams } from "../utils/dateFilters";
 import { 
     FiMoreVertical, 
     FiEye, 
     FiSlash, 
     FiCheckCircle, 
-    FiSearch, 
-    FiX, 
-    FiRotateCcw, 
     FiUsers,
-    FiClock
+    FiClock,
+    FiUserPlus
 } from "react-icons/fi";
 
 const Users = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
     const { users, loading, totalUsers, page, limit } = useSelector((state) => state.users);
 
     const [activeDropdown, setActiveDropdown] = useState(null);
+    const [todayUsersCount, setTodayUsersCount] = useState(0);
     const [searchTerm, setSearchTerm] = useState("");
     const [debouncedSearch, setDebouncedSearch] = useState("");
     const [sortBy, setSortBy] = useState("latest"); // default: newest first
     const [statusFilter, setStatusFilter] = useState("all");
     const [roleFilter, setRoleFilter] = useState("all");
-    const [dateRange, setDateRange] = useState("all");
+    const [dateRange, setDateRange] = useState(searchParams.get("dateRange") || "all");
+    const [customStart, setCustomStart] = useState("");
+    const [customEnd, setCustomEnd] = useState("");
     const [hasPhone, setHasPhone] = useState("all");
     const [authMethod, setAuthMethod] = useState("all");
+
+    useEffect(() => {
+        const paramRange = searchParams.get("dateRange");
+        if (paramRange && paramRange !== dateRange) {
+            setDateRange(paramRange);
+            dispatch(setPage(1));
+        }
+    }, [searchParams, dispatch]);
 
     // Debounce search input
     useEffect(() => {
@@ -55,7 +67,7 @@ const Users = () => {
             if (debouncedSearch) params.append("search", debouncedSearch);
             if (roleFilter !== "all") params.append("role", roleFilter);
             if (statusFilter !== "all") params.append("status", statusFilter);
-            if (dateRange !== "all") params.append("dateRange", dateRange);
+            appendDateFilterParams(params, dateRange, customStart, customEnd);
             if (hasPhone !== "all") params.append("hasPhone", hasPhone);
             if (authMethod !== "all") params.append("authMethod", authMethod);
 
@@ -135,6 +147,9 @@ const Users = () => {
             } else {
                 usersData = payload?.data || payload?.users || [];
                 total = (payload?.totalUsers ?? payload?.total) ?? usersData.length;
+                if (typeof payload?.todayUsers === "number") {
+                    setTodayUsersCount(payload.todayUsers);
+                }
             }
 
             dispatch(
@@ -150,7 +165,7 @@ const Users = () => {
         } finally {
             dispatch(setLoading(false));
         }
-    }, [dispatch, page, limit, sortBy, debouncedSearch, roleFilter, statusFilter, dateRange, hasPhone, authMethod]);
+    }, [dispatch, page, limit, sortBy, debouncedSearch, roleFilter, statusFilter, dateRange, customStart, customEnd, hasPhone, authMethod]);
 
     useEffect(() => {
         fetchUsers();
@@ -171,6 +186,17 @@ const Users = () => {
         }
     };
 
+    const handleDateRangeChange = (nextRange) => {
+        setDateRange(nextRange);
+        dispatch(setPage(1));
+        if (nextRange === "all") {
+            searchParams.delete("dateRange");
+        } else {
+            searchParams.set("dateRange", nextRange);
+        }
+        setSearchParams(searchParams, { replace: true });
+    };
+
     const hasActiveFilters = Boolean(
         searchTerm || 
         sortBy !== "latest" || 
@@ -188,9 +214,13 @@ const Users = () => {
         setStatusFilter("all");
         setRoleFilter("all");
         setDateRange("all");
+        setCustomStart("");
+        setCustomEnd("");
         setHasPhone("all");
         setAuthMethod("all");
         dispatch(setPage(1));
+        searchParams.delete("dateRange");
+        setSearchParams(searchParams, { replace: true });
     };
 
     const safeLimit = limit || 10;
@@ -218,148 +248,102 @@ const Users = () => {
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                     <div>
                         <h1 className="text-3xl font-bold text-slate-800 tracking-tight">Users</h1>
-                        <p className="text-slate-500 text-sm font-medium mt-1">Manage registered customers and administrator accounts.</p>
+                        <p className="text-slate-500 text-sm font-medium mt-1">Manage registered customers and filter new signups.</p>
                     </div>
+                    <button
+                        type="button"
+                        onClick={() => handleDateRangeChange(dateRange === "today" ? "all" : "today")}
+                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
+                            dateRange === "today"
+                                ? "bg-brand-700 text-white border-brand-700 shadow-sm"
+                                : "bg-white text-brand-700 border-brand-200 hover:bg-brand-50"
+                        }`}
+                    >
+                        <FiUserPlus className="w-4 h-4" />
+                        New Users Today ({todayUsersCount})
+                    </button>
                 </div>
 
                 {/* Filters & Search Toolbar */}
-                <div className="bg-white p-4 md:p-5 rounded-2xl shadow-card border border-slate-100 flex flex-col gap-3">
-                    {/* Top Row: Search + Reset */}
-                    <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-                        <div className="relative flex-1">
-                            <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                            <input
-                                type="text"
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                placeholder="Search by name, email, or phone..."
-                                className="w-full pl-10 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[13px] text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all font-medium"
-                            />
-                            {searchTerm && (
-                                <button
-                                    type="button"
-                                    onClick={() => setSearchTerm("")}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
-                                >
-                                    <FiX className="w-4 h-4" />
-                                </button>
-                            )}
-                        </div>
+                <QuickDateFilterBar
+                    searchTerm={searchTerm}
+                    onSearchChange={setSearchTerm}
+                    searchPlaceholder="Search by name, email, or phone..."
+                    dateRange={dateRange}
+                    onDateRangeChange={handleDateRangeChange}
+                    customStart={customStart}
+                    onCustomStartChange={(val) => { setCustomStart(val); dispatch(setPage(1)); }}
+                    customEnd={customEnd}
+                    onCustomEndChange={(val) => { setCustomEnd(val); dispatch(setPage(1)); }}
+                    hasActiveFilters={hasActiveFilters}
+                    onReset={handleResetFilters}
+                    todayLabel="New Today"
+                >
+                    <select
+                        value={sortBy}
+                        onChange={(e) => {
+                            setSortBy(e.target.value);
+                            dispatch(setPage(1));
+                        }}
+                        className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:border-brand-500 cursor-pointer"
+                    >
+                        <option value="latest">Sort: Newest First</option>
+                        <option value="oldest">Sort: Oldest First</option>
+                        <option value="name_asc">Name: A to Z</option>
+                        <option value="name_desc">Name: Z to A</option>
+                    </select>
 
-                        {hasActiveFilters && (
-                            <button
-                                type="button"
-                                onClick={handleResetFilters}
-                                className="px-3.5 py-2.5 text-[12px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-                                title="Reset all filters"
-                            >
-                                <FiRotateCcw className="w-3.5 h-3.5" />
-                                Reset Filters
-                            </button>
-                        )}
-                    </div>
+                    <select
+                        value={statusFilter}
+                        onChange={(e) => {
+                            setStatusFilter(e.target.value);
+                            dispatch(setPage(1));
+                        }}
+                        className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:border-brand-500 cursor-pointer"
+                    >
+                        <option value="all">Status: All</option>
+                        <option value="active">Active Only</option>
+                        <option value="blocked">Blocked Only</option>
+                    </select>
 
-                    {/* Bottom Row: Filter Dropdowns */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-2 border-t border-slate-100">
-                        {/* Sort By (Default: Latest First) */}
-                        <div>
-                            <select
-                                value={sortBy}
-                                onChange={(e) => {
-                                    setSortBy(e.target.value);
-                                    dispatch(setPage(1));
-                                }}
-                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
-                            >
-                                <option value="latest">Sort: Newest First</option>
-                                <option value="oldest">Sort: Oldest First</option>
-                                <option value="name_asc">Name: A to Z</option>
-                                <option value="name_desc">Name: Z to A</option>
-                            </select>
-                        </div>
+                    <select
+                        value={roleFilter}
+                        onChange={(e) => {
+                            setRoleFilter(e.target.value);
+                            dispatch(setPage(1));
+                        }}
+                        className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:border-brand-500 cursor-pointer"
+                    >
+                        <option value="all">Role: All</option>
+                        <option value="user">Customers</option>
+                        <option value="admin">Admins</option>
+                    </select>
 
-                        {/* Joined Date Filter */}
-                        <div>
-                            <select
-                                value={dateRange}
-                                onChange={(e) => {
-                                    setDateRange(e.target.value);
-                                    dispatch(setPage(1));
-                                }}
-                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
-                            >
-                                <option value="all">Joined: All Time</option>
-                                <option value="today">Joined: Today</option>
-                                <option value="yesterday">Joined: Yesterday</option>
-                                <option value="week">Joined: Last 7 Days</option>
-                                <option value="month">Joined: This Month</option>
-                            </select>
-                        </div>
+                    <select
+                        value={authMethod}
+                        onChange={(e) => {
+                            setAuthMethod(e.target.value);
+                            dispatch(setPage(1));
+                        }}
+                        className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:border-brand-500 cursor-pointer"
+                    >
+                        <option value="all">Auth: All</option>
+                        <option value="google">Google Login</option>
+                        <option value="email">Email / Password</option>
+                    </select>
 
-                        {/* Status Filter */}
-                        <div>
-                            <select
-                                value={statusFilter}
-                                onChange={(e) => {
-                                    setStatusFilter(e.target.value);
-                                    dispatch(setPage(1));
-                                }}
-                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
-                            >
-                                <option value="all">Status: All</option>
-                                <option value="active">Active Only</option>
-                                <option value="blocked">Blocked Only</option>
-                            </select>
-                        </div>
-
-                        {/* Role Filter */}
-                        <div>
-                            <select
-                                value={roleFilter}
-                                onChange={(e) => {
-                                    setRoleFilter(e.target.value);
-                                    dispatch(setPage(1));
-                                }}
-                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
-                            >
-                                <option value="all">Role: All Roles</option>
-                                <option value="user">Customers</option>
-                                <option value="admin">Admins</option>
-                            </select>
-                        </div>
-
-                        {/* Auth / Sign-in Provider */}
-                        <div>
-                            <select
-                                value={authMethod}
-                                onChange={(e) => {
-                                    setAuthMethod(e.target.value);
-                                    dispatch(setPage(1));
-                                }}
-                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
-                            >
-                                <option value="all">Auth: All Methods</option>
-                                <option value="google">Google Login</option>
-                                <option value="email">Email / Password</option>
-                            </select>
-                        </div>
-
-                        {/* Limit / Page Size */}
-                        <div>
-                            <select
-                                value={limit || 10}
-                                onChange={(e) => {
-                                    dispatch(setLimit(Number(e.target.value)));
-                                }}
-                                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-100 focus:border-brand-500 transition-all cursor-pointer"
-                            >
-                                <option value={10}>10 / page</option>
-                                <option value={25}>25 / page</option>
-                                <option value={50}>50 / page</option>
-                            </select>
-                        </div>
-                    </div>
-                </div>
+                    <select
+                        value={limit || 10}
+                        onChange={(e) => {
+                            dispatch(setLimit(Number(e.target.value)));
+                        }}
+                        className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[12px] font-semibold text-slate-700 focus:outline-none focus:border-brand-500 cursor-pointer"
+                    >
+                        <option value={10}>10 / page</option>
+                        <option value={25}>25 / page</option>
+                        <option value={50}>50 / page</option>
+                    </select>
+                </QuickDateFilterBar>
 
                 {/* Table Section */}
                 <div className="bg-white rounded-2xl shadow-card border border-slate-100 overflow-visible">
