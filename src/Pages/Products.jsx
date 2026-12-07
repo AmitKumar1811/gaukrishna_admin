@@ -1,17 +1,18 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { setProducts, setLoading, deleteProduct } from "../store/productSlice";
 import { setCategories } from "../store/categorySlice";
 import api from "../../services/AxiosInstance";
 import { PRODUCTS, CATEGORIES } from "../../services/Admin/adminEndPoints";
 import { toast } from "react-toastify";
 import Pagination from "../components/Pagiantion";
-import { FiMoreVertical, FiEdit2, FiTrash2, FiImage, FiX } from "react-icons/fi";
+import { FiMoreVertical, FiEdit2, FiTrash2, FiImage, FiX, FiSearch, FiRotateCcw } from "react-icons/fi";
 
 const Products = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
     const { products, loading } = useSelector((state) => state.products);
     const { categories } = useSelector((state) => state.categories);
     const [page, setPage] = useState(1);
@@ -20,6 +21,26 @@ const Products = () => {
     const [isConfirmOpen, setIsConfirmOpen] = useState(false);
     const [productToDelete, setProductToDelete] = useState(null);
     const [activeDropdown, setActiveDropdown] = useState(null);
+    const [searchTerm, setSearchTerm] = useState(searchParams.get("search") || "");
+    const [debouncedSearch, setDebouncedSearch] = useState((searchParams.get("search") || "").trim());
+    const [selectedCategory, setSelectedCategory] = useState("all");
+
+    useEffect(() => {
+        const paramSearch = searchParams.get("search");
+        if (paramSearch !== null && paramSearch !== searchTerm) {
+            setSearchTerm(paramSearch);
+            setDebouncedSearch(paramSearch.trim());
+            setPage(1);
+        }
+    }, [searchParams]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearch(searchTerm.trim());
+            setPage(1);
+        }, 300);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
 
     const toggleDropdown = (productId) => {
         setActiveDropdown(activeDropdown === productId ? null : productId);
@@ -29,11 +50,18 @@ const Products = () => {
         setActiveDropdown(null);
     };
 
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         dispatch(setLoading(true));
         try {
+            const params = new URLSearchParams({
+                page: String(page),
+                limit: String(limit),
+            });
+            if (debouncedSearch) params.append("search", debouncedSearch);
+            if (selectedCategory !== "all") params.append("categoryId", selectedCategory);
+
             const [prodRes, catRes] = await Promise.all([
-                api.get(`${PRODUCTS}?page=${page}&limit=${limit}`),
+                api.get(`${PRODUCTS}?${params.toString()}`),
                 categories.length === 0 ? api.get(CATEGORIES) : Promise.resolve(null)
             ]);
 
@@ -65,7 +93,7 @@ const Products = () => {
         } finally {
             dispatch(setLoading(false));
         }
-    };
+    }, [dispatch, page, debouncedSearch, selectedCategory]);
 
     const getCategoryName = (product) => {
         if (product.categoryId?.name) return product.categoryId.name;
@@ -85,7 +113,7 @@ const Products = () => {
 
     useEffect(() => {
         fetchData();
-    }, [dispatch, page]);
+    }, [fetchData]);
 
     useEffect(() => {
         if (totalPages > 0 && page > totalPages) {
@@ -154,6 +182,53 @@ const Products = () => {
                     </button>
                 </div>
 
+                {/* Search & Category Filter */}
+                <div className="bg-white rounded-2xl shadow-card border border-slate-100 p-4 flex flex-col sm:flex-row gap-3">
+                    <div className="relative flex-1">
+                        <FiSearch className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                            type="text"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            placeholder="Search products by name..."
+                            className="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
+                        />
+                    </div>
+                    <select
+                        value={selectedCategory}
+                        onChange={(e) => {
+                            setSelectedCategory(e.target.value);
+                            setPage(1);
+                        }}
+                        className="px-3.5 py-2 text-sm font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                    >
+                        <option value="all">All Categories</option>
+                        {categories.map((cat) => (
+                            <option key={cat._id || cat.id} value={cat._id || cat.id}>
+                                {cat.name}
+                            </option>
+                        ))}
+                    </select>
+                    {(searchTerm || selectedCategory !== "all") && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setSearchTerm("");
+                                setDebouncedSearch("");
+                                setSelectedCategory("all");
+                                setPage(1);
+                                if (searchParams.get("search")) {
+                                    setSearchParams({});
+                                }
+                            }}
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+                        >
+                            <FiRotateCcw className="w-3.5 h-3.5" />
+                            Reset
+                        </button>
+                    )}
+                </div>
+
                 <div className="bg-white rounded-2xl shadow-card border border-slate-100 overflow-visible">
                     <div className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
@@ -193,17 +268,27 @@ const Products = () => {
                                     products.map((product) => (
                                         <tr key={product._id || product.id} className="hover:bg-slate-50/50 transition-colors duration-150 group">
                                             <td className="px-6 py-4">
-                                                <div className="w-12 h-12 rounded-lg overflow-hidden bg-slate-50 border border-slate-100 shadow-sm flex-shrink-0 transition-transform duration-200 group-hover:scale-105">
-                                                    <img
-                                                        src={product.images?.[0]}
-                                                        alt={product.name}
-                                                        className="w-full h-full object-cover"
-                                                    />
+                                                <div className="w-12 h-12 rounded-lg overflow-hidden bg-slate-50 border border-slate-100 shadow-sm flex-shrink-0 flex items-center justify-center transition-transform duration-200 group-hover:scale-105">
+                                                    {product.images?.[0] ? (
+                                                        <img
+                                                            src={product.images[0]}
+                                                            alt={product.name}
+                                                            className="w-full h-full object-cover"
+                                                        />
+                                                    ) : (
+                                                        <FiImage className="w-5 h-5 text-slate-300" />
+                                                    )}
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4">
                                                 <div className="flex flex-col max-w-xs md:max-w-md lg:max-w-lg">
-                                                    <span className="font-semibold text-slate-800 text-[14px] hover:text-brand-600 transition-colors cursor-pointer">{product.name}</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleOpenEdit(product)}
+                                                        className="text-left font-semibold text-slate-800 text-[14px] hover:text-brand-600 transition-colors cursor-pointer"
+                                                    >
+                                                        {product.name}
+                                                    </button>
                                                     {product.sku && <span className="text-[11px] text-slate-400 font-mono mt-0.5 tracking-wider">{product.sku}</span>}
                                                 </div>
                                             </td>
@@ -214,12 +299,25 @@ const Products = () => {
                                             </td>
                                             <td className="px-6 py-4 font-bold text-slate-800 text-[14px]">₹{product.price}</td>
                                             <td className="px-6 py-4">
-                                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${product.stock > 0
-                                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                                    : "bg-rose-50 text-rose-700 border-rose-200"
-                                                    }`}>
-                                                    <span className={`w-1.5 h-1.5 rounded-full ${product.stock > 0 ? "bg-emerald-500 animate-pulse" : "bg-rose-500"}`}></span>
-                                                    {product.stock > 0 ? `${product.stock} in stock` : "Out of stock"}
+                                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${
+                                                    product.stock <= 0
+                                                        ? "bg-rose-50 text-rose-700 border-rose-200"
+                                                        : product.stock < 10
+                                                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                                                            : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                                }`}>
+                                                    <span className={`w-1.5 h-1.5 rounded-full ${
+                                                        product.stock <= 0
+                                                            ? "bg-rose-500"
+                                                            : product.stock < 10
+                                                                ? "bg-amber-500 animate-pulse"
+                                                                : "bg-emerald-500"
+                                                    }`}></span>
+                                                    {product.stock <= 0
+                                                        ? "Out of stock"
+                                                        : product.stock < 10
+                                                            ? `Low: ${product.stock} left`
+                                                            : `${product.stock} in stock`}
                                                 </span>
                                             </td>
                                             <td className="px-6 py-4 text-right relative">

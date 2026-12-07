@@ -40,6 +40,7 @@ import ContactUs from './Pages/ContactUs.jsx';
 import PrintInvoice from './Pages/PrintInvoice.jsx';
 import PrintWaybill from './Pages/PrintWaybill.jsx';
 import Coupons from './Pages/Coupons.jsx';
+import ChangePassword from './components/ChangePassword.jsx';
 
 const PrivateRoute = ({ children }) => {
   const token = useSelector((state) => state.auth.token);
@@ -103,6 +104,7 @@ function Root() {
             <Route path="/blogs/:id" element={<PrivateRoute><BlogDetail /></PrivateRoute>} />
             <Route path="/transactions" element={<PrivateRoute><Transactions /></PrivateRoute>} />
             <Route path="/contact-us" element={<PrivateRoute><ContactUs /></PrivateRoute>} />
+            <Route path="/change-password" element={<PrivateRoute><ChangePassword /></PrivateRoute>} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

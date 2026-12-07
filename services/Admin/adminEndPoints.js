@@ -24,3 +24,4 @@ export const BLOGS = "/admin/blogs";
 export const TRANSACTIONS = "/admin/transactions";
 export const LOGIN = "/admin/login";
 export const REFRESH = "/admin/refresh";
+export const CHANGE_PASSWORD = "/admin/change-password";

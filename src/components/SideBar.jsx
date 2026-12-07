@@ -13,6 +13,7 @@ import {
   FiFileText,
   FiLifeBuoy,
   FiTag,
+  FiLock,
   FiLogOut,
   FiChevronDown,
 } from "react-icons/fi";
@@ -49,6 +50,13 @@ const menuGroups = [
       { name: "Support", icon: FiLifeBuoy, key: "contacts", path: "/contact-us" },
     ],
   },
+  {
+    id: "account",
+    label: "Settings",
+    items: [
+      { name: "Change Password", icon: FiLock, key: "change-password", path: "/change-password" },
+    ],
+  },
 ];
 
 const allItems = menuGroups.flatMap((group) => group.items);
@@ -62,6 +70,7 @@ export default function SideBar({ collapsed, mobileOpen, onClose }) {
     catalog: true,
     logistics: true,
     community: true,
+    account: true,
   });
 
   const activeKey = useMemo(() => {

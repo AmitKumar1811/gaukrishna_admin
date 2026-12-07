@@ -27,13 +27,19 @@ const Transactions = () => {
     const [customEnd, setCustomEnd] = useState("");
     const [paymentMode, setPaymentMode] = useState("all");
     const [paymentStatus, setPaymentStatus] = useState("all");
-    const [searchTerm, setSearchTerm] = useState("");
-    const [debouncedSearch, setDebouncedSearch] = useState("");
+    const [searchTerm, setSearchTerm] = useState(searchParams.get("search") || "");
+    const [debouncedSearch, setDebouncedSearch] = useState((searchParams.get("search") || "").trim());
 
     useEffect(() => {
         const paramRange = searchParams.get("dateRange");
         if (paramRange && paramRange !== dateRange) {
             setDateRange(paramRange);
+            setPage(1);
+        }
+        const paramSearch = searchParams.get("search");
+        if (paramSearch !== null && paramSearch !== searchTerm) {
+            setSearchTerm(paramSearch);
+            setDebouncedSearch(paramSearch.trim());
             setPage(1);
         }
     }, [searchParams]);

@@ -27,8 +27,8 @@ const Users = () => {
 
     const [activeDropdown, setActiveDropdown] = useState(null);
     const [todayUsersCount, setTodayUsersCount] = useState(0);
-    const [searchTerm, setSearchTerm] = useState("");
-    const [debouncedSearch, setDebouncedSearch] = useState("");
+    const [searchTerm, setSearchTerm] = useState(searchParams.get("search") || "");
+    const [debouncedSearch, setDebouncedSearch] = useState((searchParams.get("search") || "").trim());
     const [sortBy, setSortBy] = useState("latest"); // default: newest first
     const [statusFilter, setStatusFilter] = useState("all");
     const [roleFilter, setRoleFilter] = useState("all");
@@ -42,6 +42,12 @@ const Users = () => {
         const paramRange = searchParams.get("dateRange");
         if (paramRange && paramRange !== dateRange) {
             setDateRange(paramRange);
+            dispatch(setPage(1));
+        }
+        const paramSearch = searchParams.get("search");
+        if (paramSearch !== null && paramSearch !== searchTerm) {
+            setSearchTerm(paramSearch);
+            setDebouncedSearch(paramSearch.trim());
             dispatch(setPage(1));
         }
     }, [searchParams, dispatch]);
