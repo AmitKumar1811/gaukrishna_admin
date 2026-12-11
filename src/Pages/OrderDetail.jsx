@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import api from "../../services/AxiosInstance";
 import { orderById, orderTracking, orderShipment, orderTrack, orderLabel } from "../../services/Admin/adminEndPoints";
 import { toast } from "react-toastify";
-import { FiArrowLeft, FiPackage, FiMapPin, FiPhone, FiMail, FiUser, FiTruck, FiMap, FiCreditCard, FiPrinter, FiRefreshCw, FiCopy } from "react-icons/fi";
+import { FiArrowLeft, FiAlertTriangle, FiPackage, FiMapPin, FiPhone, FiMail, FiUser, FiTruck, FiMap, FiCreditCard, FiPrinter, FiRefreshCw, FiCopy } from "react-icons/fi";
 
 const productImage = (item) => {
     const img = item?.productId?.images?.[0];
@@ -163,6 +163,7 @@ const OrderDetail = () => {
     const shippingFee = order.shippingFee || 0;
     const discount = order.discountAmount || 0;
     const headerPaid = paymentStatus?.toLowerCase() === "paid";
+    const isPaidNoWaybill = headerPaid && !waybill && (orderStatusValue || "").toLowerCase() !== "cancelled";
 
     return (
         <div className="min-h-screen bg-slate-50/50 pb-12 font-sans selection:bg-emerald-100 selection:text-emerald-900">
@@ -196,6 +197,12 @@ const OrderDetail = () => {
                                 <span className="text-[10px] px-2.5 py-1 rounded-full border backdrop-blur-sm font-bold uppercase bg-white/10 text-white border-white/20">
                                     {orderStatusValue || "pending"}
                                 </span>
+                                {isPaidNoWaybill && (
+                                    <span className="inline-flex items-center gap-1 text-[10px] px-2.5 py-1 rounded-full border backdrop-blur-sm font-bold uppercase bg-rose-500/25 text-rose-200 border-rose-400/40">
+                                        <FiAlertTriangle className="w-3 h-3" />
+                                        Waybill Not Generated
+                                    </span>
+                                )}
                             </h1>
                             <div className="flex flex-wrap items-center gap-2 mt-1.5 text-slate-300 text-sm">
                                 <span className="font-mono bg-black/20 px-2 py-0.5 rounded text-slate-200 truncate max-w-[220px]">#{displayOrderId}</span>
@@ -237,6 +244,38 @@ const OrderDetail = () => {
                         </button>
                     </div>
                 </div>
+
+                {isPaidNoWaybill && (
+                    <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+                        <div className="flex items-start gap-3">
+                            <div className="p-2 rounded-xl bg-rose-100 text-rose-700 shrink-0">
+                                <FiAlertTriangle className="w-5 h-5" />
+                            </div>
+                            <div>
+                                <p className="text-sm font-bold text-rose-900">
+                                    Payment Completed — Waybill Not Generated Yet
+                                </p>
+                                <p className="text-xs text-rose-700 mt-0.5">
+                                    {order.checkoutStatusNote ||
+                                        (!order?.addressSnapshot?.pincode
+                                            ? "Shipping pincode is missing on this order. Verify customer address before dispatching."
+                                            : deliveryStatus === "Dispatch Failed"
+                                                ? "Automatic Delhivery dispatch failed. Retry generating the waybill below."
+                                                : "Order is paid, but no courier AWB/waybill has been created yet.")}
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={handleGenerateWaybill}
+                            disabled={Boolean(actionLoading)}
+                            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors inline-flex items-center justify-center gap-2 disabled:opacity-60 shrink-0 cursor-pointer"
+                        >
+                            <FiTruck className="w-4 h-4" />
+                            {actionLoading === "shipment" ? "Generating..." : "Generate Waybill"}
+                        </button>
+                    </div>
+                )}
 
                 <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
                     <div className="xl:col-span-8 space-y-8">
@@ -348,7 +387,7 @@ const OrderDetail = () => {
                                     <div className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 shrink-0">
                                         <FiMail className="w-4 h-4" />
                                     </div>
-                                    <p className="text-sm font-medium truncate">{order.userId?.email || "N/A"}</p>
+                                    <p className="text-sm font-medium truncate">{order.userId?.email || order.guestEmail || order.addressSnapshot?.email || "N/A"}</p>
                                 </div>
                                 <div className="flex items-center gap-3 text-slate-600">
                                     <div className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 shrink-0">
@@ -356,6 +395,11 @@ const OrderDetail = () => {
                                     </div>
                                     <p className="text-sm font-medium">{order.userId?.phone || order.addressSnapshot?.phone || "N/A"}</p>
                                 </div>
+                                {order.checkoutStatusNote && order.paymentStatus !== "paid" && (
+                                    <div className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                                        Attempt Note: {order.checkoutStatusNote}
+                                    </div>
+                                )}
                             </div>
                         </div>
 

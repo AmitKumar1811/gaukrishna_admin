@@ -8,7 +8,7 @@ import Pagination from "../components/Pagiantion";
 import QuickDateFilterBar from "../components/QuickDateFilterBar";
 import { appendDateFilterParams } from "../utils/dateFilters";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { FiAlertCircle, FiCalendar, FiCheckCircle, FiClock, FiDollarSign, FiEye, FiShoppingBag } from "react-icons/fi";
+import { FiAlertCircle, FiAlertTriangle, FiCalendar, FiCheckCircle, FiClock, FiDollarSign, FiEye, FiShoppingBag, FiTruck } from "react-icons/fi";
 
 const Orders = () => {
     const dispatch = useDispatch();
@@ -496,17 +496,22 @@ const Orders = () => {
                                         const payMethod = order.paymentMethod || (order.cashfreePaymentId ? "PREPAID" : "COD");
                                         const payStatus = (order.paymentStatus || (isCod ? "pending" : "pending")).toLowerCase();
                                         const isPaidComplete = payStatus === "paid";
+                                        const orderWaybill = order.delhiveryWaybill || order.shipmentWaybill || "";
+                                        const isCancelled = (order.orderStatus || order.status || "").toLowerCase() === "cancelled";
+                                        const isPaidNoWaybill = isPaidComplete && !orderWaybill && !isCancelled;
 
                                         return (
                                             <tr
                                                 key={order._id || order.id}
                                                 onClick={() => navigate(`/orders/${order._id || order.id}`)}
                                                 className={`transition-colors duration-150 group cursor-pointer border-l-4 ${
-                                                    isPaidComplete
-                                                        ? "border-l-emerald-500 hover:bg-emerald-50/30"
-                                                        : payStatus === "failed"
-                                                            ? "border-l-rose-400 bg-rose-50/15 hover:bg-rose-50/30"
-                                                            : "border-l-amber-400 bg-amber-50/15 hover:bg-amber-50/30"
+                                                    isPaidNoWaybill
+                                                        ? "border-l-rose-500 bg-rose-50/20 hover:bg-rose-50/40"
+                                                        : isPaidComplete
+                                                            ? "border-l-emerald-500 hover:bg-emerald-50/30"
+                                                            : payStatus === "failed"
+                                                                ? "border-l-rose-400 bg-rose-50/15 hover:bg-rose-50/30"
+                                                                : "border-l-amber-400 bg-amber-50/15 hover:bg-amber-50/30"
                                                 }`}
                                             >
                                                 <td className="px-6 py-4 font-mono text-[12px] font-semibold text-slate-600 tracking-wider">
@@ -522,7 +527,7 @@ const Orders = () => {
                                                         {order.userId?.name || order.user?.name || order.addressSnapshot?.fullName || "Order Customer"}
                                                     </div>
                                                     <div className="text-[11px] text-slate-400 font-medium">
-                                                        {order.addressSnapshot?.phone || order.userId?.phone || order.userId?.email || ""}
+                                                        {order.addressSnapshot?.phone || order.userId?.phone || order.guestEmail || order.userId?.email || ""}
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-4 font-bold text-slate-800 text-[14px]">₹{order.totalAmount}</td>
@@ -564,9 +569,29 @@ const Orders = () => {
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-4">
-                                                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${getStatusColor(order.orderStatus || order.status)}`}>
-                                                        {order.orderStatus || order.status || "Unknown"}
-                                                    </span>
+                                                    <div className="flex flex-col gap-1.5 items-start">
+                                                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${getStatusColor(order.orderStatus || order.status)}`}>
+                                                            {order.orderStatus || order.status || "Unknown"}
+                                                        </span>
+                                                        {isPaidNoWaybill ? (
+                                                            <span
+                                                                title={order.checkoutStatusNote || order.delhiveryShipmentStatus || "Payment done but Delhivery waybill not generated"}
+                                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-300"
+                                                            >
+                                                                <FiAlertTriangle className="w-3 h-3 shrink-0" />
+                                                                {order.delhiveryShipmentStatus === "Pending Address"
+                                                                    ? "No Waybill · Address Missing"
+                                                                    : order.delhiveryShipmentStatus === "Dispatch Failed"
+                                                                        ? "No Waybill · Dispatch Failed"
+                                                                        : "Paid · No Waybill"}
+                                                            </span>
+                                                        ) : orderWaybill ? (
+                                                            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200/70">
+                                                                <FiTruck className="w-3 h-3 shrink-0" />
+                                                                {orderWaybill}
+                                                            </span>
+                                                        ) : null}
+                                                    </div>
                                                 </td>
                                                 <td className="px-6 py-4 text-slate-500 text-[12px] font-medium whitespace-nowrap">
                                                     <div>{new Date(order.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
